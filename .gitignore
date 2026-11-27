@@ -40,3 +40,9 @@ htmlcov/
 # OS
 .DS_Store
 Thumbs.db
+
+# Backend local environment
+.env
+.env.*
+backend/.env
+backend/.env.*

@@ -1,0 +1,9 @@
+# AgriLink SL backend local ignores
+.env
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+.env.*
