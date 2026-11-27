@@ -1,0 +1,3 @@
+# AgriLink SL prototype dependencies
+# No third-party runtime dependencies required; standard library only.
+pytest>=8.0.0
