@@ -5,7 +5,7 @@ import { AppProviders } from "./providers";
 
 export const metadata: Metadata = {
   title: { default: "AgriLink SL", template: "%s | AgriLink SL" },
-  description: "A marketplace connecting Sierra Leone's farmers, buyers and transporters.",
+  description: "Explore agricultural produce listings and connect with Sierra Leone's farming community through AgriLink SL.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

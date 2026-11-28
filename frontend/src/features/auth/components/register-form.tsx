@@ -53,6 +53,8 @@ export function RegisterForm() {
         ? `${onboardingPath("buyer")}?welcome=1`
         : result.user.role === "farmer"
           ? onboardingPath("farmer")
+          : result.user.role === "transporter"
+            ? onboardingPath("transporter")
           : dashboardPath(result.user.role);
       router.replace(destination);
       router.refresh();
@@ -91,6 +93,7 @@ export function RegisterForm() {
         {({ id, describedBy, invalid }) => <select {...form.register("role")} id={id} aria-describedby={describedBy} aria-invalid={invalid} className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm">
           <option value="farmer">Farmer</option>
           <option value="buyer">Buyer</option>
+          <option value="transporter">Transporter</option>
         </select>}
       </Field>
     </div>

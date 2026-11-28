@@ -10,7 +10,7 @@ export const registrationSchema = z.object({
   email: z.string().trim().min(1, "Email is required.").email("Enter a valid email address.").max(254, "Email is too long."),
   password: z.string().min(6, "Password must be at least 6 characters."),
   confirmPassword: z.string().min(1, "Confirm your password."),
-  role: z.enum(["farmer", "buyer"]),
+  role: z.enum(["farmer", "buyer", "transporter"]),
   phone: z.string().trim().min(1, "Phone number is required.").max(30, "Phone number is too long."),
   full_name: z.string().trim().min(1, "Full name is required.").max(255, "Full name is too long."),
   district: z.string().trim().min(1, "District is required.").max(100, "District is too long."),
@@ -35,7 +35,12 @@ export const buyerProfileSchema = z.object({
   path: ["business_name"],
 });
 
+export const businessProfileSchema = z.object({
+  business_name: z.string().trim().min(1, "Business name is required.").max(255, "Business name is too long."),
+});
+
 export type LoginForm = z.infer<typeof loginSchema>;
 export type RegistrationForm = z.infer<typeof registrationSchema>;
 export type FarmerProfileForm = z.infer<typeof farmerProfileSchema>;
 export type BuyerProfileForm = z.infer<typeof buyerProfileSchema>;
+export type BusinessProfileForm = z.infer<typeof businessProfileSchema>;

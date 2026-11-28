@@ -16,7 +16,11 @@ const icons: Record<NavigationIcon, LucideIcon> = {
 function NavigationLinks({ navigation, pathname }: { navigation: NavigationItem[]; pathname: string }) {
   return <ul className="space-y-1">{navigation.map((item) => {
     const Icon = icons[item.icon];
-    const active = item.href === pathname;
+    const active = item.href
+      ? item.label === "Overview"
+        ? pathname === item.href
+        : pathname === item.href || pathname.startsWith(item.href + "/")
+      : false;
     return <li key={item.label}>{item.disabled || !item.href
       ? <span aria-disabled="true" className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground/70"><Icon aria-hidden="true" className="size-4" />{item.label}</span>
       : <Link aria-current={active ? "page" : undefined} className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors", active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")} href={item.href}><Icon aria-hidden="true" className="size-4" />{item.label}</Link>}

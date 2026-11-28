@@ -104,7 +104,13 @@ ASGI_APPLICATION = "agrilink.asgi.application"
 # ---------------------------------------------------------------------------
 # Database: PostgreSQL only (never SQLite)
 # ---------------------------------------------------------------------------
-_required_database_settings = ("DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST", "DB_PORT")
+_required_database_settings = (
+    "DB_NAME",
+    "DB_USER",
+    "DB_PASSWORD",
+    "DB_HOST",
+    "DB_PORT",
+)
 _missing_database_settings = [name for name in _required_database_settings if not os.getenv(name)]
 if _missing_database_settings:
     raise ImproperlyConfigured(
@@ -112,10 +118,29 @@ if _missing_database_settings:
     )
 
 _database_name = os.environ["DB_NAME"]
+_database_sslmode = os.getenv("DB_SSLMODE", "require").strip().lower()
+if _database_sslmode not in {"require", "verify-ca", "verify-full"}:
+    raise ImproperlyConfigured(
+        "DB_SSLMODE must require an encrypted PostgreSQL connection "
+        "(require, verify-ca, or verify-full)"
+    )
+try:
+    _database_connect_timeout = int(os.getenv("DB_CONNECT_TIMEOUT", "10"))
+except ValueError:
+    raise ImproperlyConfigured("DB_CONNECT_TIMEOUT must be an integer number of seconds")
+try:
+    _database_conn_max_age = int(os.getenv("DB_CONN_MAX_AGE", "300"))
+except ValueError:
+    raise ImproperlyConfigured("DB_CONN_MAX_AGE must be an integer number of seconds")
+
 _test_database_name = os.getenv("TEST_DB_NAME", f"test_{_database_name}")
 if _database_name == _test_database_name:
     raise ImproperlyConfigured("TEST_DB_NAME must be different from DB_NAME")
 
+# Supabase Session Pooler (Supavisor) holds one server-side connection per
+# client session. Django persistent connections therefore occupy a pooler
+# slot for their lifetime. CONN_MAX_AGE is deliberately finite (never
+# unlimited) and CONN_HEALTH_CHECKS detects connections the pooler has closed.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
@@ -124,6 +149,12 @@ DATABASES = {
         "PASSWORD": os.environ["DB_PASSWORD"],
         "HOST": os.environ["DB_HOST"],
         "PORT": os.environ["DB_PORT"],
+        "CONN_MAX_AGE": _database_conn_max_age,
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {
+            "sslmode": _database_sslmode,
+            "connect_timeout": _database_connect_timeout,
+        },
         "TEST": {
             "NAME": _test_database_name,
         },

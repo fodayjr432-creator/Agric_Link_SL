@@ -10,7 +10,7 @@ import { Field } from "@/components/shared/field";
 import { Input } from "@/components/ui/input";
 import { browserApiRequest } from "@/lib/api/browser";
 import { ApiError, fieldErrorsFromPayload } from "@/lib/api/errors";
-import { dashboardPath, loginPath } from "@/lib/auth/routing";
+import { businessBuyerDashboardPath, dashboardPath, loginPath } from "@/lib/auth/routing";
 import { buyerProfileSchema, type BuyerProfileForm } from "@/lib/auth/validation";
 import type { BuyerProfile } from "@/types/auth";
 
@@ -31,14 +31,14 @@ export function OnboardingBuyerForm({ initialProfile }: { initialProfile: BuyerP
     if (isSubmitting) return;
     setRootError(null);
     try {
-      await browserApiRequest<BuyerProfile>("/buyers/profile", {
+      const profile = await browserApiRequest<BuyerProfile>("/buyers/profile", {
         method: "POST",
         body: JSON.stringify({
           buyer_type: values.buyer_type,
           business_name: values.buyer_type === "business" ? values.business_name : "",
         }),
       });
-      router.replace(dashboardPath("buyer"));
+      router.replace(profile.buyer_type === "business" ? businessBuyerDashboardPath() : dashboardPath("buyer"));
       router.refresh();
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {

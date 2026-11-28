@@ -28,7 +28,10 @@ export default async function RoleDashboardLayout({ children, params }: {
   }
   if (!isBackendRole(role)) notFound();
   if (!canAccessRoleDashboard(context.user.role, role)) redirect(dashboardPath(context.user.role));
-  if ((role === "farmer" || role === "buyer") && !isProfileComplete(role, context.profile)) {
+  if (role === "buyer" && context.profile && "buyer_type" in context.profile && context.profile.buyer_type === "business") {
+    redirect("/dashboard/business-buyer");
+  }
+  if ((role === "farmer" || role === "buyer" || role === "transporter") && !isProfileComplete(role, context.profile)) {
     redirect(onboardingPath(role));
   }
 

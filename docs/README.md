@@ -18,6 +18,7 @@
 ## Development and quality
 
 - [Development setup](development/DEVELOPMENT_SETUP.md)
+- [Public website implementation and screenshot](development/PUBLIC_WEBSITE_IMPLEMENTATION.md)
 - [Environment configuration](development/ENVIRONMENT_CONFIGURATION.md)
 - [Development guidelines](development/DEVELOPMENT_GUIDELINES.md)
 - [System health report](quality/SYSTEM_HEALTH_REPORT.md)

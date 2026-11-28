@@ -32,4 +32,16 @@ export type BuyerProfile = {
   updated_at: string;
 };
 
-export type RoleProfile = FarmerProfile | BuyerProfile;
+export type TransporterProfile = {
+  id: string;
+  user_id: string;
+  username: string;
+  vehicle_type: string;
+  vehicle_capacity_kg: number | string;
+  operating_locations: string;
+  availability_status: "available" | "unavailable" | "busy";
+  created_at: string;
+  updated_at: string;
+};
+
+export type RoleProfile = FarmerProfile | BuyerProfile | TransporterProfile;

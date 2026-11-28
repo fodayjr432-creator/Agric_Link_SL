@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AuthenticatedUser, BuyerProfile, FarmerProfile } from "@/types/auth";
+import type { AuthenticatedUser, BuyerProfile, FarmerProfile, TransporterProfile } from "@/types/auth";
 import {
   canAccessRoleDashboard,
   dashboardPath,
@@ -23,6 +23,10 @@ const farmerProfile: FarmerProfile = {
 const buyerProfile: BuyerProfile = {
   id: "profile-2", user_id: user.id, username: user.username, buyer_type: "business",
   business_name: "AgroImport Ltd", created_at: "", updated_at: "",
+};
+const transporterProfile: TransporterProfile = {
+  id: "profile-3", user_id: "transporter-1", username: "driver", vehicle_type: "Truck",
+  vehicle_capacity_kg: 1200, operating_locations: "Bo, Kenema", availability_status: "available", created_at: "", updated_at: "",
 };
 
 describe("role routing", () => {
@@ -70,8 +74,15 @@ describe("profile completion and redirects", () => {
     expect(destinationForUser({ ...user, role: "buyer" }, buyerProfile)).toBe("/dashboard/buyer");
   });
 
-  it("does not require a role profile for administrator or transporter dashboards", () => {
+  it("does not require a role profile for administrator dashboards", () => {
     expect(destinationForUser({ ...user, role: "administrator" }, null)).toBe("/dashboard/administrator");
-    expect(destinationForUser({ ...user, role: "transporter" }, null)).toBe("/dashboard/transporter");
+  });
+
+  it("sends transporters with incomplete profile data to setup and complete profiles to the dashboard", () => {
+    const transporter = { ...user, id: "transporter-1", role: "transporter" as const };
+    expect(isProfileComplete("transporter", { ...transporterProfile, operating_locations: "" })).toBe(false);
+    expect(destinationForUser(transporter, null)).toBe("/onboarding/transporter");
+    expect(isProfileComplete("transporter", transporterProfile)).toBe(true);
+    expect(destinationForUser(transporter, transporterProfile)).toBe("/dashboard/transporter");
   });
 });

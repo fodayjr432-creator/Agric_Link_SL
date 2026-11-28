@@ -47,11 +47,22 @@ describe("RegisterForm", () => {
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/onboarding/buyer?welcome=1"));
   });
 
+  it("continues transporter registration to transporter profile setup", async () => {
+    const userEventInstance = userEvent.setup();
+    vi.mocked(authClient.register).mockResolvedValue({ user: { ...farmer, role: "transporter" } });
+    render(<RegisterForm />);
+    await fillValidForm(userEventInstance);
+    await userEventInstance.selectOptions(screen.getByLabelText("Account type"), "transporter");
+    await userEventInstance.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/onboarding/transporter"));
+  });
+
   it("does not expose administrator registration", () => {
     render(<RegisterForm />);
     expect(screen.queryByRole("option", { name: "Administrator" })).not.toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Farmer" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Buyer" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Transporter" })).toBeInTheDocument();
   });
 
   it("validates invalid email and password mismatch", async () => {

@@ -10,7 +10,7 @@ export default async function RegisterPage() {
 
   return <AuthShell
     title="Create your AgriLink SL account"
-    description="Register as a farmer or buyer. Administrator accounts are provisioned separately."
+    description="Register as a farmer, buyer or transporter. Administrator accounts are provisioned separately."
     footer={<p className="text-center text-xs leading-5">Registration creates your account and role profile. You will complete the remaining profile details next.</p>}
   >
     <RegisterForm />
