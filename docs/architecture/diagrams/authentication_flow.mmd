@@ -1,0 +1,19 @@
+﻿sequenceDiagram
+ actor User
+ participant UI as Browser
+ participant BFF as Next.js auth route
+ participant API as Django
+ participant DB as PostgreSQL
+ User->>UI: Submit credentials
+ UI->>BFF: Same-origin POST login
+ BFF->>API: POST /api/auth/login/
+ API->>DB: Authenticate user
+ DB-->>API: Account
+ API-->>BFF: User + JWT tokens
+ BFF->>BFF: Validate access exp; set HttpOnly cookie
+ BFF-->>UI: User only, no token
+ User->>UI: Request session
+ UI->>BFF: GET session
+ BFF->>API: GET auth/profile with cookie token
+ API-->>BFF: Authorized profile
+ BFF-->>UI: Profile; token remains server-side

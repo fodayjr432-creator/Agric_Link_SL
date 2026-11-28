@@ -3,7 +3,9 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from accounts.permissions import IsAdministrator
+from accounts.permissions import IsAdministrator, IsAuthenticated
+from core.audit import record_activity
+from core.exceptions import BusinessRuleError
 from .models import Notification
 from .serializers import (
     NotificationSerializer,
@@ -14,7 +16,7 @@ from .services import NotificationService
 
 
 @api_view(["GET"])
-@permission_classes([])
+@permission_classes([IsAuthenticated])
 def my_notifications(request):
     user = request.user
     if not user.is_authenticated:
@@ -24,7 +26,7 @@ def my_notifications(request):
 
 
 @api_view(["POST"])
-@permission_classes([])
+@permission_classes([IsAdministrator])
 def send_notification(request):
     serializer = NotificationCreateSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -34,8 +36,9 @@ def send_notification(request):
             message=serializer.validated_data["message"],
             notification_type=serializer.validated_data.get("notification_type", "info"),
         )
-    except Exception as exc:
+    except ValueError as exc:
         return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    record_activity(request.user.id, "notification_sent", "notification", notif.id)
     return Response(NotificationSerializer(notif).data, status=status.HTTP_201_CREATED)
 
 
@@ -47,7 +50,7 @@ def mark_notification_read(request, notification_id):
         return Response({"error": "Authentication required"}, status=401)
     try:
         notif = NotificationService.mark_read(notification_id, user.id)
-    except Exception as exc:
+    except BusinessRuleError as exc:
         return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
     return Response(NotificationSerializer(notif).data)
 

@@ -3,6 +3,7 @@ import uuid
 from decimal import Decimal
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.constants import MEASUREMENT_UNITS, PRODUCT_CATEGORIES
@@ -14,7 +15,7 @@ class ProductListing(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     farmer = models.ForeignKey(
         "farmers.FarmerProfile",
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="listings",
     )
     product_name = models.CharField(_("product name"), max_length=255)
@@ -57,6 +58,10 @@ class ProductListing(models.Model):
             models.Index(fields=["category"], name="products_listing_category_idx"),
             models.Index(fields=["collection_location"], name="products_listing_location_idx"),
             models.Index(fields=["price_per_unit"], name="products_listing_price_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(condition=Q(quantity_available__gte=0), name="product_listing_quantity_nonnegative"),
+            models.CheckConstraint(condition=Q(price_per_unit__gte=0), name="product_listing_price_nonnegative"),
         ]
 
     def __str__(self):

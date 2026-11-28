@@ -2,6 +2,8 @@
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
+from accounts.permissions import IsFarmerOrAdmin
+from core.exceptions import BusinessRuleError
 
 from .models import MarketPrice
 from .serializers import (
@@ -12,16 +14,20 @@ from .services import MarketPriceService
 
 
 @api_view(["POST"])
-@permission_classes([])
+@permission_classes([IsFarmerOrAdmin])
 def record_price(request):
     serializer = MarketPriceRecordSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    price = MarketPriceService.record_price(
-        product_name=serializer.validated_data["product_name"],
-        location=serializer.validated_data["location"],
-        price_per_unit=serializer.validated_data["price_per_unit"],
-        observation_date=serializer.validated_data.get("observation_date"),
-    )
+    try:
+        price = MarketPriceService.record_price(
+            product_name=serializer.validated_data["product_name"],
+            location=serializer.validated_data["location"],
+            price_per_unit=serializer.validated_data["price_per_unit"],
+            observation_date=serializer.validated_data.get("observation_date"),
+            actor_id=request.user.id,
+        )
+    except BusinessRuleError as exc:
+        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
     return Response(MarketPriceSerializer(price).data, status=status.HTTP_201_CREATED)
 
 

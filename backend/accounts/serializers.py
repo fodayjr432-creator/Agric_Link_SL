@@ -9,8 +9,8 @@ class UserRegistrationSerializer(serializers.Serializer):
     email = serializers.EmailField(required=True, max_length=254)
     password = serializers.CharField(required=True, write_only=True, min_length=6)
     role = serializers.ChoiceField(
-        choices=User.ROLE_CHOICES if hasattr(User, "ROLE_CHOICES")
-        else [(r, r) for r in ("farmer", "buyer", "transporter", "administrator")],
+        # Administrator accounts are provisioned through trusted tooling.
+        choices=[(r, r) for r in ("farmer", "buyer", "transporter")],
         required=True,
     )
     phone = serializers.CharField(required=True, max_length=30)

@@ -1,0 +1,12 @@
+﻿sequenceDiagram
+ actor Buyer
+ participant API as Django
+ actor Admin
+ actor Transporter
+ participant DB as PostgreSQL
+ Buyer->>API: Request delivery for paid order
+ API->>DB: Create pending assignment
+ Admin->>API: Assign transporter
+ API->>DB: Save assignment
+ Transporter->>API: Send eligible milestone update
+ API->>DB: Validate assigned transporter and transition

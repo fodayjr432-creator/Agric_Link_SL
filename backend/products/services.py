@@ -8,6 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from core.exceptions import BusinessRuleError
+from core.audit import record_activity
 from core.validators import require_non_empty, require_positive_number, require_non_negative_number
 from .models import ProductListing
 from accounts.services import AccountService
@@ -54,6 +55,7 @@ class ListingService:
             description=description,
             collection_location=collection_location,
         )
+        record_activity(profile.user_id, "listing_created", "product_listing", listing.id)
         return listing
 
     @staticmethod
@@ -61,7 +63,7 @@ class ListingService:
     def update_listing(listing_id, user_id, **fields):
         profile = ListingService._require_farmer_profile(user_id)
         try:
-            listing = ProductListing.objects.get(pk=listing_id)
+            listing = ProductListing.objects.select_for_update().get(pk=listing_id)
         except ProductListing.DoesNotExist:
             raise BusinessRuleError(f"Listing {listing_id} not found")
         if listing.farmer_id != profile.id:
@@ -80,6 +82,7 @@ class ListingService:
                     val = require_non_empty(val, key)
                 setattr(listing, key, val)
         listing.save()
+        record_activity(profile.user_id, "listing_updated", "product_listing", listing.id)
         return listing
 
     @staticmethod

@@ -50,7 +50,11 @@ class AccountServiceTests(TestCase):
             "dave", "dave@example.com", "pass", "transporter",
             "+23277000004", "Dave", "Southern",
         )
-        AccountService.deactivate_account(user.id, user.id)
+        admin = AccountService.register(
+            "deactadmin", "deactadmin@example.com", "pass", "administrator",
+            "+23277000005", "Admin", "Southern",
+        )
+        AccountService.deactivate_account(user.id, admin.id)
         user.refresh_from_db()
         self.assertFalse(user.is_active)
         self.assertIsNone(AccountService.authenticate("dave", "pass"))
@@ -73,6 +77,22 @@ class AuthAPITests(TestCase):
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertIn("tokens", resp.data)
         self.assertIn("access", resp.data["tokens"])
+
+    def test_public_registration_cannot_create_administrator(self):
+        resp = self.client.post("/api/auth/register/", {
+            "username": "publicadmin", "email": "publicadmin@example.com",
+            "password": "pass123", "role": "administrator",
+            "phone": "+23277000095", "full_name": "Public Admin", "district": "Eastern",
+        }, format="json")
+        self.assertEqual(resp.status_code, 400, resp.content)
+
+    def test_profile_update_cannot_change_role(self):
+        refresh = RefreshToken.for_user(self.user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+        resp = self.client.patch("/api/auth/profile/", {"role": "administrator"}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.role, "buyer")
 
     def test_duplicate_registration_rejected(self):
         self.client.post("/api/auth/register/", {

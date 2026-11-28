@@ -15,12 +15,12 @@ class Delivery(models.Model):
     delivery_reference = models.CharField(
         _("delivery reference"), max_length=50, unique=True
     )
-    order = models.ForeignKey(
-        "orders.Order", on_delete=models.CASCADE, related_name="deliveries"
+    order = models.OneToOneField(
+        "orders.Order", on_delete=models.PROTECT, related_name="deliveries"
     )
     transporter = models.ForeignKey(
         "transporters.TransporterProfile",
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="deliveries",
         null=True,
         blank=True,
@@ -39,6 +39,9 @@ class Delivery(models.Model):
         validators=[MinValueValidator(Decimal("0"))],
     )
     confirmed_at = models.DateTimeField(_("confirmed at"), null=True, blank=True)
+    buyer_confirmed_at = models.DateTimeField(
+        _("buyer confirmed at"), null=True, blank=True
+    )
     created_at = models.DateTimeField(_("created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("updated at"), auto_now=True)
 

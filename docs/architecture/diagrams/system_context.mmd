@@ -1,0 +1,7 @@
+﻿graph LR
+  Buyer[Buyer / Farmer / Transporter / Admin] --> Web[Next.js Browser UI]
+  Web --> BFF[Same-origin allowlisted BFF]
+  BFF --> API[Django REST API]
+  API --> DB[(PostgreSQL on Supabase)]
+  Prototype[Terminal prototype] -. separate in-memory app .-> RAM[(Process memory)]
+  Provider[Payment/SMS providers] -. not integrated .-> API

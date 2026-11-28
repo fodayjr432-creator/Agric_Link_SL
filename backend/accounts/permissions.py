@@ -38,6 +38,38 @@ class IsAdministrator(permissions.BasePermission):
         )
 
 
+class IsBuyerOrFarmerOrAdmin(permissions.BasePermission):
+    """Allow these roles to reach views that apply object-level checks."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user and user.is_authenticated
+            and (user.is_buyer() or user.is_farmer() or user.is_admin())
+        )
+
+
+class IsFarmerOrAdmin(permissions.BasePermission):
+    message = "Only farmers or administrators can perform this operation."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user and user.is_authenticated and (user.is_farmer() or user.is_admin())
+        )
+
+
+class IsBuyerOrTransporterOrAdmin(permissions.BasePermission):
+    """Allow delivery participants to reach views that check ownership."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user and user.is_authenticated
+            and (user.is_buyer() or user.is_transporter() or user.is_admin())
+        )
+
+
 class IsOwnerOrAdmin(permissions.BasePermission):
     """Object-level permission: owner of the object or an administrator."""
 

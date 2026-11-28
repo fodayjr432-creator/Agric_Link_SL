@@ -1,0 +1,17 @@
+﻿graph TD
+  subgraph Frontend
+    App[App Router]
+    Shared[Shared UI and portal shell]
+    Auth[Auth route handlers and cookie helpers]
+    Policy[BFF route policy]
+    ApiClient[Server Django API client]
+    App --> Shared
+    App --> Auth
+    App --> Policy
+    Policy --> ApiClient
+  end
+  ApiClient --> Django[DRF URL modules, views and serializers]
+  Django --> Services[Domain services]
+  Services --> Models[Django ORM models]
+  Models --> Pg[(PostgreSQL)]
+  Prototype[Python terminal app] -. isolated .-> Memory[(In-memory repository)]

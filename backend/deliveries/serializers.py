@@ -14,7 +14,8 @@ class DeliverySerializer(serializers.ModelSerializer):
         fields = (
             "id", "delivery_reference", "order_id", "order_reference",
             "transporter_id", "pickup_location", "destination", "status",
-            "estimated_cost", "confirmed_at", "created_at", "updated_at",
+            "estimated_cost", "confirmed_at", "buyer_confirmed_at",
+            "created_at", "updated_at",
         )
         read_only_fields = fields
 

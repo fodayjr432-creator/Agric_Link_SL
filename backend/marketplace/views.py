@@ -40,12 +40,15 @@ def marketplace_listing_detail(request, listing_id):
     if listing is None:
         return Response({"error": "Listing not found"}, status=404)
     data = ProductListingSerializer(listing).data
-    # include farmer info
-    from accounts.serializers import UserSerializer
+    # Only expose marketplace contact details; do not serialize account PII.
     try:
         from farmers.models import FarmerProfile
         profile = FarmerProfile.objects.get(pk=listing.farmer_id)
-        data["farmer"] = UserSerializer(profile.user).data
+        data["farmer"] = {
+            "username": profile.user.username,
+            "full_name": profile.user.full_name,
+            "district": profile.user.district,
+        }
     except Exception:
         data["farmer"] = None
     return Response(data)

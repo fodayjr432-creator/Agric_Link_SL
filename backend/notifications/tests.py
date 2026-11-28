@@ -68,3 +68,22 @@ class NotificationAPITests(TestCase):
         resp = self.client.patch(f"/api/notifications/{notif_id}/read/")
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertTrue(resp.data["is_read"])
+
+    def test_only_administrator_can_send_notification(self):
+        payload = {
+            "user_id": str(self.user.id),
+            "message": "Authorized message",
+            "notification_type": "info",
+        }
+        response = self.client.post("/api/notifications/send/", payload, format="json")
+        self.assertEqual(response.status_code, 403, response.content)
+
+        admin = AccountService.register(
+            "notifyadmin", "notifyadmin@example.com", "pass", "administrator",
+            "+23277002003", "Notification Admin", "Western Area Urban",
+        )
+        admin_token = RefreshToken.for_user(admin)
+        admin_client = APIClient()
+        admin_client.credentials(HTTP_AUTHORIZATION=f"Bearer {admin_token.access_token}")
+        response = admin_client.post("/api/notifications/send/", payload, format="json")
+        self.assertEqual(response.status_code, 201, response.content)

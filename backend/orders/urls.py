@@ -12,5 +12,4 @@ urlpatterns = [
     path("orders/<uuid:order_id>/items/<uuid:item_id>/accept/", views.accept_order_item, name="order-accept-item"),
     path("orders/<uuid:order_id>/items/<uuid:item_id>/reject/", views.reject_order_item, name="order-reject-item"),
     path("orders/<uuid:order_id>/cancel/", views.cancel_order, name="order-cancel"),
-    path("orders/<uuid:order_id>/transition/", views.transition_order_status, name="order-transition"),
 ]

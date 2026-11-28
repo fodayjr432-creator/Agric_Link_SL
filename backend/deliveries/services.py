@@ -1,22 +1,37 @@
-"""Delivery and logistics business service."""
+﻿"""Delivery and logistics business service."""
 from django.db import transaction
 from django.utils import timezone
+from decimal import Decimal
 
 from core.exceptions import BusinessRuleError
+from core.audit import record_activity
 from core.validators import require_non_empty, require_positive_number
 from .models import Delivery
 from orders.models import Order
+from payments.models import Payment
 from accounts.services import AccountService
+from transporters.models import TransporterProfile
 
 
 class DeliveryService:
     @staticmethod
     @transaction.atomic
-    def create_delivery_request(order_id, pickup_location, destination, estimated_cost):
+    def create_delivery_request(order_id, pickup_location, destination, estimated_cost, buyer_id):
         try:
-            order = Order.objects.get(pk=order_id)
+            order = Order.objects.select_for_update().select_related("buyer__user").get(pk=order_id)
         except Order.DoesNotExist:
             raise BusinessRuleError(f"Order {order_id} does not exist")
+        buyer = AccountService.get_user(buyer_id)
+        if buyer is None or not buyer.is_active or not buyer.is_buyer():
+            raise BusinessRuleError("Only an active buyer can request delivery")
+        if order.buyer.user_id != buyer.id:
+            raise BusinessRuleError("Buyer is not authorised to request this delivery")
+        if order.status in ("Cancelled", "Rejected", "Disputed"):
+            raise BusinessRuleError(f"Cannot request delivery for order in status '{order.status}'")
+        if order.status != "Paid" or not Payment.objects.filter(
+            order=order, status__in=("Successful", "Held")
+        ).exists():
+            raise BusinessRuleError("Delivery can only be requested for a paid order")
         pickup_location = require_non_empty(pickup_location, "pickup_location")
         destination = require_non_empty(destination, "destination")
         estimated_cost = require_positive_number(estimated_cost, "estimated_cost")
@@ -33,35 +48,50 @@ class DeliveryService:
             status="Pending Assignment",
             estimated_cost=estimated_cost,
         )
+        order.transition_to("Processing")
+        record_activity(buyer.id, "delivery_requested", "delivery", delivery.id)
         return delivery
 
     @staticmethod
     @transaction.atomic
-    def assign_transporter(delivery_id, transporter_id):
+    def assign_transporter(delivery_id, transporter_id, dispatcher_id):
+        dispatcher = AccountService.get_user(dispatcher_id)
+        if dispatcher is None or not dispatcher.is_active or not dispatcher.is_admin():
+            raise BusinessRuleError("Only an active administrator can assign transporters")
         try:
-            delivery = Delivery.objects.get(pk=delivery_id)
+            delivery = Delivery.objects.select_for_update().get(pk=delivery_id)
         except Delivery.DoesNotExist:
             raise BusinessRuleError(f"Delivery {delivery_id} does not exist")
         if delivery.status != "Pending Assignment":
             raise BusinessRuleError(
                 f"Cannot assign transporter to delivery in status '{delivery.status}'"
             )
-        from accounts.models import User
-        transporter = AccountService.get_user(transporter_id)
-        if transporter is None:
-            raise BusinessRuleError(f"Transporter {transporter_id} does not exist")
-        if not transporter.is_transporter():
-            raise BusinessRuleError(
-                f"User {transporter.username} ({transporter.role}) is not a transporter"
+        try:
+            profile = TransporterProfile.objects.select_for_update().select_related("user").get(
+                user_id=transporter_id
             )
-        profile = getattr(transporter, "transporter_profile", None)
-        if profile is None:
-            raise BusinessRuleError("Transporter profile not found")
+        except TransporterProfile.DoesNotExist:
+            raise BusinessRuleError(f"Transporter {transporter_id} does not exist")
+        if not profile.user.is_active:
+            raise BusinessRuleError("Transporter account is deactivated")
         if profile.availability_status != "available":
             raise BusinessRuleError("Transporter is not available for assignment")
 
-        order = Order.objects.get(pk=delivery.order_id)
-        total_qty = sum((item.quantity for item in order.items.all()), __import__("decimal").Decimal("0"))
+        order = Order.objects.select_for_update().get(pk=delivery.order_id)
+        if order.status != "Processing":
+            raise BusinessRuleError(
+                f"Cannot assign transporter while order is '{order.status}'"
+            )
+        total_qty = Decimal("0")
+        for item in order.items.select_related("listing"):
+            if item.listing.unit == "kilograms":
+                total_qty += item.quantity
+            elif item.listing.unit == "tonnes":
+                total_qty += item.quantity * Decimal("1000")
+            else:
+                raise BusinessRuleError(
+                    f"Cannot verify vehicle capacity for listing unit '{item.listing.unit}'"
+                )
         if total_qty > profile.vehicle_capacity_kg:
             raise BusinessRuleError(
                 f"Vehicle capacity {profile.vehicle_capacity_kg}kg insufficient "
@@ -74,50 +104,101 @@ class DeliveryService:
 
         profile.availability_status = "busy"
         profile.save(update_fields=["availability_status", "updated_at"])
+        record_activity(dispatcher.id, "transporter_assigned", "delivery", delivery.id)
         return delivery
 
     @staticmethod
     @transaction.atomic
-    def _transition(delivery_id, new_status, free_transporter=False):
+    def _transition(delivery_id, new_status, actor_id, free_transporter=False):
+        actor = AccountService.get_user(actor_id)
+        if actor is None or not actor.is_active or not actor.is_transporter():
+            raise BusinessRuleError("Only an active transporter can update delivery status")
         try:
-            delivery = Delivery.objects.get(pk=delivery_id)
+            delivery = (
+                Delivery.objects.select_for_update(of=("self",))
+                .select_related("transporter__user")
+                .get(pk=delivery_id)
+            )
         except Delivery.DoesNotExist:
             raise BusinessRuleError(f"Delivery {delivery_id} does not exist")
-        delivery.transition_to(new_status)
-        delivery.save(update_fields=["status", "confirmed_at", "updated_at"])
+        if delivery.transporter_id is None or delivery.transporter.user_id != actor.id:
+            raise BusinessRuleError("Transporter is not assigned to this delivery")
+        try:
+            delivery.transition_to(new_status)
+        except ValueError as exc:
+            raise BusinessRuleError(str(exc)) from exc
+        order_steps = {
+            "Pickup Scheduled": ("Processing", "Ready for Collection"),
+            "In Transit": ("Ready for Collection", "In Transit"),
+            "Delivered": ("In Transit", "Delivered"),
+        }
+        if new_status in order_steps:
+            expected, target = order_steps[new_status]
+            order = Order.objects.select_for_update().get(pk=delivery.order_id)
+            if order.status != expected:
+                raise BusinessRuleError(
+                    f"Cannot mark delivery {new_status.lower()} while order is '{order.status}'"
+                )
+            order.transition_to(target)
         if free_transporter and delivery.transporter_id:
-            from accounts.models import User
-            transporter = AccountService.get_user(str(delivery.transporter.user_id))
-            if transporter:
-                profile = getattr(transporter, "transporter_profile", None)
-                if profile:
-                    profile.availability_status = "available"
-                    profile.save(update_fields=["availability_status", "updated_at"])
+            profile = delivery.transporter
+            profile.availability_status = "available"
+            profile.save(update_fields=["availability_status", "updated_at"])
+        record_activity(
+            actor.id,
+            f"delivery_{new_status.lower().replace(' ', '_')}",
+            "delivery",
+            delivery.id,
+        )
         return delivery
 
     @staticmethod
-    def schedule_pickup(delivery_id):
-        return DeliveryService._transition(delivery_id, "Pickup Scheduled")
+    def schedule_pickup(delivery_id, actor_id):
+        return DeliveryService._transition(delivery_id, "Pickup Scheduled", actor_id)
 
     @staticmethod
-    def mark_collected(delivery_id):
-        return DeliveryService._transition(delivery_id, "Collected")
+    def mark_collected(delivery_id, actor_id):
+        return DeliveryService._transition(delivery_id, "Collected", actor_id)
 
     @staticmethod
-    def mark_in_transit(delivery_id):
-        return DeliveryService._transition(delivery_id, "In Transit")
+    def mark_in_transit(delivery_id, actor_id):
+        return DeliveryService._transition(delivery_id, "In Transit", actor_id)
 
     @staticmethod
-    def mark_delivered(delivery_id):
-        return DeliveryService._transition(delivery_id, "Delivered", free_transporter=True)
+    def mark_delivered(delivery_id, actor_id):
+        return DeliveryService._transition(delivery_id, "Delivered", actor_id, free_transporter=True)
 
     @staticmethod
-    def mark_failed(delivery_id):
-        return DeliveryService._transition(delivery_id, "Failed", free_transporter=True)
+    @transaction.atomic
+    def confirm_delivery(delivery_id, buyer_id):
+        buyer = AccountService.get_user(buyer_id)
+        if buyer is None or not buyer.is_active or not buyer.is_buyer():
+            raise BusinessRuleError("Only an active buyer can confirm delivery")
+        try:
+            delivery = (
+                Delivery.objects.select_for_update(of=("self",))
+                .select_related("order__buyer__user")
+                .get(pk=delivery_id)
+            )
+        except Delivery.DoesNotExist:
+            raise BusinessRuleError(f"Delivery {delivery_id} does not exist")
+        if delivery.order.buyer.user_id != buyer.id:
+            raise BusinessRuleError("Buyer is not authorised to confirm this delivery")
+        if delivery.status != "Delivered":
+            raise BusinessRuleError("Only a delivered order can be confirmed")
+        if delivery.buyer_confirmed_at is None:
+            delivery.buyer_confirmed_at = timezone.now()
+            delivery.save(update_fields=["buyer_confirmed_at", "updated_at"])
+            record_activity(buyer.id, "delivery_confirmed_by_buyer", "delivery", delivery.id)
+        return delivery
 
     @staticmethod
-    def cancel_delivery(delivery_id):
-        return DeliveryService._transition(delivery_id, "Cancelled", free_transporter=True)
+    def mark_failed(delivery_id, actor_id):
+        return DeliveryService._transition(delivery_id, "Failed", actor_id, free_transporter=True)
+
+    @staticmethod
+    def cancel_delivery(delivery_id, actor_id):
+        return DeliveryService._transition(delivery_id, "Cancelled", actor_id, free_transporter=True)
 
     @staticmethod
     def get_delivery(delivery_id):

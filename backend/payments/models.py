@@ -5,7 +5,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from core.constants import PAYMENT_STATUSES, VALID_PAYMENT_TRANSITIONS
+from core.constants import PAYMENT_STATUSES_WITH_ESCROW
 
 
 class Payment(models.Model):
@@ -15,8 +15,8 @@ class Payment(models.Model):
     payment_reference = models.CharField(
         _("payment reference"), max_length=50, unique=True
     )
-    order = models.ForeignKey(
-        "orders.Order", on_delete=models.CASCADE, related_name="payments"
+    order = models.OneToOneField(
+        "orders.Order", on_delete=models.PROTECT, related_name="payment"
     )
     amount = models.DecimalField(
         _("amount"), max_digits=12, decimal_places=2,
@@ -26,7 +26,7 @@ class Payment(models.Model):
     status = models.CharField(
         _("status"),
         max_length=20,
-        choices=[(s, s) for s in PAYMENT_STATUSES],
+        choices=[(s, s) for s in PAYMENT_STATUSES_WITH_ESCROW],
         default="Pending",
     )
     held = models.BooleanField(_("held"), default=False)
@@ -54,7 +54,8 @@ class Payment(models.Model):
         if self.status != "Successful":
             raise ValueError("Only successful payments can be held in escrow")
         self.held = True
-        self.save(update_fields=["held", "updated_at"])
+        self.status = "Held"
+        self.save(update_fields=["held", "status", "updated_at"])
 
     def mark_released(self):
         if not self.held:
@@ -64,5 +65,6 @@ class Payment(models.Model):
         from django.utils import timezone
 
         self.released = True
+        self.status = "Released"
         self.released_at = timezone.now()
-        self.save(update_fields=["released", "released_at", "updated_at"])
+        self.save(update_fields=["released", "status", "released_at", "updated_at"])

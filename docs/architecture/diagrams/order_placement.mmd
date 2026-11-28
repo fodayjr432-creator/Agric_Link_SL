@@ -1,0 +1,10 @@
+﻿sequenceDiagram
+ actor Buyer
+ participant API as Django
+ participant DB as PostgreSQL
+ Buyer->>API: POST orders with listing lines
+ API->>DB: Begin transaction; lock listings in stable order
+ API->>API: Aggregate duplicate lines; validate ownership/stock
+ API->>DB: Deduct stock and create order/items/totals
+ DB-->>API: Commit
+ API-->>Buyer: Order response

@@ -4,12 +4,16 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from core.exceptions import BusinessRuleError
-from accounts.permissions import IsBuyer, IsFarmer
+from accounts.permissions import (
+    IsAdministrator,
+    IsBuyer,
+    IsBuyerOrFarmerOrAdmin,
+    IsFarmer,
+)
 from .models import Order
 from .serializers import (
     OrderSerializer,
     OrderCreateSerializer,
-    OrderStatusTransitionSerializer,
 )
 from .services import OrderService
 
@@ -43,10 +47,15 @@ def farmer_orders(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsBuyer, IsFarmer])
+@permission_classes([IsBuyerOrFarmerOrAdmin])
 def order_detail(request, order_id):
     order = OrderService.get_order(order_id)
     if order is None:
+        return Response({"error": "Order not found"}, status=status.HTTP_404_NOT_FOUND)
+    user = request.user
+    owns_order = order.buyer.user_id == user.id
+    manages_item = user.is_farmer() and order.items.filter(farmer__user_id=user.id).exists()
+    if not (user.is_admin() or owns_order or manages_item):
         return Response({"error": "Order not found"}, status=status.HTTP_404_NOT_FOUND)
     return Response(OrderSerializer(order).data)
 
@@ -85,22 +94,8 @@ def cancel_order(request, order_id):
     return Response(OrderSerializer(order).data)
 
 
-@api_view(["POST"])
-@permission_classes([IsBuyer, IsFarmer])
-def transition_order_status(request, order_id):
-    serializer = OrderStatusTransitionSerializer(data=request.data)
-    serializer.is_valid(raise_exception=True)
-    try:
-        order = OrderService.transition_order_status(
-            order_id, serializer.validated_data["new_status"]
-        )
-    except (BusinessRuleError, ValueError) as exc:
-        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-    return Response(OrderSerializer(order).data)
-
-
 @api_view(["GET"])
-@permission_classes([IsBuyer, IsFarmer])
+@permission_classes([IsAdministrator])
 def all_orders(request):
     orders = OrderService.get_all_orders()
     return Response(OrderSerializer(orders, many=True).data)

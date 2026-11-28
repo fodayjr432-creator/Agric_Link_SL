@@ -1,0 +1,12 @@
+﻿sequenceDiagram
+ actor Farmer
+ participant UI as Next.js/BFF
+ participant API as Django
+ participant DB as PostgreSQL
+ Farmer->>UI: Submit listing form
+ UI->>API: POST products/listings
+ API->>API: Authenticate farmer, validate payload
+ API->>DB: Create listing linked to farmer profile
+ DB-->>API: Persisted listing
+ API-->>UI: Listing response
+ UI-->>Farmer: Show backend result

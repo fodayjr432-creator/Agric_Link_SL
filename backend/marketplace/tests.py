@@ -53,3 +53,6 @@ class MarketplaceAPITests(TestCase):
         resp = self.client.get(f"/api/marketplace/listings/{listing.id}/")
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(resp.data["product_name"], listing.product_name)
+        self.assertEqual(resp.data["farmer"]["username"], self.user.username)
+        self.assertNotIn("email", resp.data["farmer"])
+        self.assertNotIn("phone", resp.data["farmer"])

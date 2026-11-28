@@ -3,6 +3,7 @@ import uuid
 from decimal import Decimal
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.constants import ORDER_STATUSES, VALID_ORDER_TRANSITIONS
@@ -17,7 +18,7 @@ class Order(models.Model):
     )
     buyer = models.ForeignKey(
         "buyers.BuyerProfile",
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="orders",
     )
     status = models.CharField(
@@ -69,17 +70,17 @@ class OrderItem(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     order = models.ForeignKey(
-        Order, on_delete=models.CASCADE, related_name="items"
+        Order, on_delete=models.PROTECT, related_name="items"
     )
     listing = models.ForeignKey(
-        "products.ProductListing", on_delete=models.CASCADE, related_name="order_items"
+        "products.ProductListing", on_delete=models.PROTECT, related_name="order_items"
     )
     farmer = models.ForeignKey(
-        "farmers.FarmerProfile", on_delete=models.CASCADE, related_name="order_items"
+        "farmers.FarmerProfile", on_delete=models.PROTECT, related_name="order_items"
     )
     quantity = models.DecimalField(
         _("quantity"), max_digits=12, decimal_places=2,
-        validators=[MinValueValidator(Decimal("0"))],
+        validators=[MinValueValidator(Decimal("0.01"))],
     )
     unit_price = models.DecimalField(
         _("unit price"), max_digits=12, decimal_places=2,
@@ -95,6 +96,10 @@ class OrderItem(models.Model):
             models.Index(fields=["order"], name="orders_item_order_idx"),
             models.Index(fields=["listing"], name="orders_item_listing_idx"),
             models.Index(fields=["farmer"], name="orders_item_farmer_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(condition=Q(quantity__gt=0), name="order_item_quantity_positive"),
+            models.CheckConstraint(condition=Q(unit_price__gte=0), name="order_item_price_nonnegative"),
         ]
 
     def __str__(self):

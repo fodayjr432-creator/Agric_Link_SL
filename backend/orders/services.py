@@ -5,11 +5,14 @@ ownership rules, mirroring the prototype OrderService. All mutating
 operations run inside a database transaction.
 """
 import uuid
+from collections import defaultdict
+from decimal import Decimal
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.utils import timezone
 
 from core.exceptions import BusinessRuleError
+from core.audit import record_activity
 from core.validators import require_positive_number, require_non_empty
 from .models import Order, OrderItem
 from products.models import ProductListing
@@ -18,9 +21,10 @@ from accounts.services import AccountService
 
 class OrderService:
     @staticmethod
-    def _get_order(order_id):
+    def _get_order(order_id, *, lock=False):
         try:
-            return Order.objects.get(pk=order_id)
+            queryset = Order.objects.select_for_update() if lock else Order.objects
+            return queryset.get(pk=order_id)
         except Order.DoesNotExist:
             raise BusinessRuleError(f"Order {order_id} does not exist")
 
@@ -32,9 +36,19 @@ class OrderService:
         raise BusinessRuleError(f"Order item {item_id} not found in order {order.id}")
 
     @staticmethod
+    def _restock_order(order):
+        quantities = defaultdict(Decimal)
+        for item in order.items.all():
+            quantities[item.listing_id] += item.quantity
+        listings = ProductListing.objects.select_for_update().filter(
+            pk__in=quantities.keys()
+        ).order_by("pk")
+        for listing in listings:
+            listing.restock(quantities[listing.id])
+
+    @staticmethod
     @transaction.atomic
     def create_order(buyer_id, items):
-        from accounts.models import User
         user = AccountService.get_user(buyer_id)
         if user is None:
             raise BusinessRuleError(f"User with id {buyer_id} does not exist")
@@ -48,26 +62,48 @@ class OrderService:
         if not items:
             raise BusinessRuleError("Order must contain at least one item")
 
-        order_items = []
+        parsed_items = []
+        quantities_by_listing = defaultdict(Decimal)
         for entry in items:
             listing_id = require_non_empty(entry.get("listing_id"), "listing_id")
             quantity = require_positive_number(entry.get("quantity"), "quantity")
+            parsed_items.append((listing_id, quantity))
+            quantities_by_listing[listing_id] += quantity
 
-            listing = ProductListing.objects.filter(pk=listing_id).first()
-            if listing is None:
-                raise BusinessRuleError(f"Product listing {listing_id} does not exist")
+        try:
+            locked_listings = list(
+                ProductListing.objects.select_for_update()
+                .filter(pk__in=quantities_by_listing.keys())
+                .order_by("pk")
+            )
+        except DjangoValidationError as exc:
+            raise BusinessRuleError("One or more product listing IDs are invalid") from exc
+        listings_by_id = {str(listing.id): listing for listing in locked_listings}
+
+        if len(listings_by_id) != len(quantities_by_listing):
+            missing_id = next(
+                listing_id for listing_id in quantities_by_listing
+                if listing_id not in listings_by_id
+            )
+            raise BusinessRuleError(f"Product listing {missing_id} does not exist")
+
+        for listing_id, requested_quantity in quantities_by_listing.items():
+            listing = listings_by_id[listing_id]
             if not listing.is_active:
                 raise BusinessRuleError(f"Listing '{listing.product_name}' is not active")
             if listing.quantity_available <= 0:
+                raise BusinessRuleError(f"Listing '{listing.product_name}' is out of stock")
+            if requested_quantity > listing.quantity_available:
                 raise BusinessRuleError(
-                    f"Listing '{listing.product_name}' is out of stock"
-                )
-            if quantity > listing.quantity_available:
-                raise BusinessRuleError(
-                    f"Insufficient stock: requested {quantity} {listing.unit}, "
+                    f"Insufficient stock: requested {requested_quantity} {listing.unit}, "
                     f"available {listing.quantity_available} {listing.unit}"
                 )
 
+        order_items = []
+        for listing_id, quantity in parsed_items:
+            listing = listings_by_id[listing_id]
+            if listing is None:
+                raise BusinessRuleError(f"Product listing {listing_id} does not exist")
             order_items.append({
                 "listing": listing,
                 "quantity": quantity,
@@ -91,17 +127,16 @@ class OrderService:
         order.recalculate_totals()
 
         # deduct stock immediately at order creation (pending)
-        for entry in order_items:
-            listing = entry["listing"]
-            listing.deduct_stock(entry["quantity"])
+        for listing_id, quantity in quantities_by_listing.items():
+            listings_by_id[listing_id].deduct_stock(quantity)
 
+        record_activity(user.id, "order_created", "order", order.id)
         return order
 
     @staticmethod
     @transaction.atomic
     def accept_order_item(order_id, item_id, farmer_id):
-        order = OrderService._get_order(order_id)
-        from accounts.models import User
+        order = OrderService._get_order(order_id, lock=True)
         user = AccountService.get_user(farmer_id)
         if user is None:
             raise BusinessRuleError(f"User with id {farmer_id} does not exist")
@@ -123,13 +158,13 @@ class OrderService:
                 f"Cannot accept order in status '{order.status}'"
             )
         order.transition_to("Accepted")
+        record_activity(user.id, "order_item_accepted", "order", order.id)
         return order
 
     @staticmethod
     @transaction.atomic
     def reject_order_item(order_id, item_id, farmer_id):
-        order = OrderService._get_order(order_id)
-        from accounts.models import User
+        order = OrderService._get_order(order_id, lock=True)
         user = AccountService.get_user(farmer_id)
         if user is None:
             raise BusinessRuleError(f"User with id {farmer_id} does not exist")
@@ -151,23 +186,22 @@ class OrderService:
                 f"Cannot reject order in status '{order.status}'"
             )
         # Restock all items since order is fully rejected
-        for entry_item in order.items.all():
-            listing = ProductListing.objects.filter(pk=entry_item.listing_id).first()
-            if listing:
-                listing.restock(entry_item.quantity)
+        OrderService._restock_order(order)
         order.transition_to("Rejected")
+        record_activity(user.id, "order_rejected", "order", order.id)
         return order
 
     @staticmethod
     @transaction.atomic
     def cancel_order(order_id, buyer_id):
-        order = OrderService._get_order(order_id)
-        from accounts.models import User
+        order = OrderService._get_order(order_id, lock=True)
         user = AccountService.get_user(buyer_id)
         if user is None:
             raise BusinessRuleError(f"User with id {buyer_id} does not exist")
         if not user.is_active:
             raise BusinessRuleError(f"User {user.username} is deactivated")
+        if not user.is_buyer():
+            raise BusinessRuleError("Only buyers can cancel orders")
         if str(order.buyer_id) != str(user.buyer_profile.id):
             raise BusinessRuleError("Buyer is not authorised to cancel this order")
 
@@ -176,11 +210,9 @@ class OrderService:
                 f"Cannot cancel order in status '{order.status}'"
             )
         # Restock all items
-        for item in order.items.all():
-            listing = ProductListing.objects.filter(pk=item.listing_id).first()
-            if listing:
-                listing.restock(item.quantity)
+        OrderService._restock_order(order)
         order.transition_to("Cancelled")
+        record_activity(user.id, "order_cancelled", "order", order.id)
         return order
 
     @staticmethod
@@ -197,11 +229,12 @@ class OrderService:
             raise BusinessRuleError(f"User with id {buyer_id} does not exist")
         if not user.is_active:
             raise BusinessRuleError(f"User {user.username} is deactivated")
+        if not user.is_buyer():
+            raise BusinessRuleError("Only buyers can view buyer orders")
         return Order.objects.filter(buyer__user_id=buyer_id).order_by("-created_at")
 
     @staticmethod
     def get_orders_by_farmer(farmer_id):
-        from accounts.models import User
         user = AccountService.get_user(farmer_id)
         if user is None:
             raise BusinessRuleError(f"User with id {farmer_id} does not exist")
@@ -221,9 +254,3 @@ class OrderService:
     def get_all_orders():
         return Order.objects.all().order_by("-created_at")
 
-    @staticmethod
-    @transaction.atomic
-    def transition_order_status(order_id, new_status):
-        order = OrderService._get_order(order_id)
-        order.transition_to(new_status)
-        return order

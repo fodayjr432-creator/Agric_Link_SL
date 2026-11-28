@@ -1,0 +1,11 @@
+﻿sequenceDiagram
+ actor Buyer
+ participant API as Django
+ participant DB as PostgreSQL
+ Buyer->>API: Initiate payment for own accepted order
+ API->>DB: Create simulated payment
+ Buyer->>API: Simulate payment outcome
+ API->>DB: Record successful/failed outcome
+ Buyer->>API: Hold escrow
+ API->>DB: Transition eligible payment to Held
+ Note over Buyer,DB: Simulation only; no funds/provider callback

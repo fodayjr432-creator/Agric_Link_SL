@@ -7,6 +7,7 @@ from django.db import transaction
 from django.contrib.auth import authenticate
 
 from core.exceptions import BusinessRuleError
+from core.audit import record_activity
 from core.validators import (
     require_non_empty,
     require_valid_email,
@@ -44,6 +45,7 @@ class AccountService:
             full_name=full_name,
             district=district,
         )
+        record_activity(user.id, "account_registered", "user", user.id)
         return user
 
     @staticmethod
@@ -69,6 +71,9 @@ class AccountService:
     @staticmethod
     @transaction.atomic
     def deactivate_account(user_id, actor_id):
+        actor = AccountService.get_user(actor_id)
+        if actor is None or not actor.is_active or not actor.is_admin():
+            raise BusinessRuleError("Only an active administrator can deactivate accounts")
         user = AccountService.get_user(user_id)
         if user is None:
             raise BusinessRuleError(f"User with id {user_id} does not exist")
@@ -76,6 +81,7 @@ class AccountService:
             raise BusinessRuleError(f"User {user.username} is already deactivated")
         user.is_active = False
         user.save(update_fields=["is_active", "updated_at"])
+        record_activity(actor.id, "account_deactivated", "user", user.id)
         return user
 
     @staticmethod
@@ -95,4 +101,5 @@ class AccountService:
         if district is not None:
             user.district = require_non_empty(district, "district")
         user.save()
+        record_activity(user.id, "profile_updated", "user", user.id)
         return user

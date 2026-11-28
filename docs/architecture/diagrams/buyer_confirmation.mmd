@@ -1,0 +1,13 @@
+﻿sequenceDiagram
+ actor Transporter
+ participant API as Django
+ actor Buyer
+ participant DB as PostgreSQL
+ Transporter->>API: Mark assigned delivery Delivered
+ API->>DB: Persist Delivered
+ Buyer->>API: Confirm own delivered order
+ API->>DB: Persist buyer confirmation
+ Buyer->>API: Request escrow release
+ API->>DB: Verify persisted delivery and confirmation; release payment, complete order
+ DB-->>API: Commit state
+ API-->>Buyer: Updated status

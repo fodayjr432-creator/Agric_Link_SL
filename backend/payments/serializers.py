@@ -28,5 +28,3 @@ class PaymentSimulateSerializer(serializers.Serializer):
     success = serializers.BooleanField(required=False, default=True)
 
 
-class PaymentReleaseSerializer(serializers.Serializer):
-    delivery_confirmed = serializers.BooleanField(required=False, default=False)

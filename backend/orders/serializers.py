@@ -42,11 +42,3 @@ class OrderCreateSerializer(serializers.Serializer):
     )
 
 
-class OrderStatusTransitionSerializer(serializers.Serializer):
-    new_status = serializers.ChoiceField(
-        choices=[(s, s) for s in (
-            "Pending", "Accepted", "Rejected", "Payment Pending", "Paid",
-            "Processing", "Ready for Collection", "In Transit", "Delivered",
-            "Completed", "Cancelled", "Disputed",
-        )]
-    )

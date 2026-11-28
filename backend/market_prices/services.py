@@ -2,13 +2,19 @@
 from django.db import transaction
 
 from core.validators import require_non_empty, require_positive_number
+from core.exceptions import BusinessRuleError
+from accounts.services import AccountService
+from core.audit import record_activity
 from .models import MarketPrice
 
 
 class MarketPriceService:
     @staticmethod
     @transaction.atomic
-    def record_price(product_name, location, price_per_unit, observation_date=None):
+    def record_price(product_name, location, price_per_unit, actor_id, observation_date=None):
+        actor = AccountService.get_user(actor_id)
+        if actor is None or not actor.is_active or not (actor.is_farmer() or actor.is_admin()):
+            raise BusinessRuleError("Only an active farmer or administrator can record market prices")
         product_name = require_non_empty(product_name, "product_name")
         location = require_non_empty(location, "location")
         price_per_unit = require_positive_number(price_per_unit, "price_per_unit")
@@ -21,6 +27,7 @@ class MarketPriceService:
             price_per_unit=price_per_unit,
             observation_date=observation_date,
         )
+        record_activity(actor.id, "market_price_recorded", "market_price", price.id)
         return price
 
     @staticmethod

@@ -1,5 +1,6 @@
 """Product listing serializers."""
 from rest_framework import serializers
+from decimal import Decimal
 
 from .models import ProductListing
 
@@ -34,7 +35,7 @@ class ProductListingCreateSerializer(serializers.Serializer):
         choices=[(u, u) for u in ("bags", "kilograms", "tonnes", "crates")]
     )
     price_per_unit = serializers.DecimalField(
-        required=True, max_digits=12, decimal_places=2, min_value=0
+        required=True, max_digits=12, decimal_places=2, min_value=Decimal("0.01")
     )
     description = serializers.CharField(required=True, allow_blank=False)
     collection_location = serializers.CharField(required=True, max_length=255)

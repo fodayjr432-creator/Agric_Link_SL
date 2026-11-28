@@ -5,6 +5,7 @@ present). Database credentials and secret keys are never hardcoded.
 """
 from pathlib import Path
 import os
+import secrets
 
 from dotenv import load_dotenv
 from django.core.exceptions import ImproperlyConfigured
@@ -17,18 +18,31 @@ load_dotenv(BASE_DIR / ".env", override=False)
 # ---------------------------------------------------------------------------
 # Security / environment
 # ---------------------------------------------------------------------------
-SECRET_KEY = os.getenv("SECRET_KEY") or "dev-insecure-secret-key-do-not-use-in-production"
+def env_bool(name, default=False):
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ("1", "true", "yes", "on")
 
-DEBUG = os.getenv("DEBUG", "True").lower() in ("1", "true", "yes", "on")
 
+DEBUG = env_bool("DEBUG", default=False)
+_DEVELOPMENT_SECRET_PLACEHOLDER = "dev-insecure-secret-key-do-not-use-in-production"
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if not SECRET_KEY or SECRET_KEY == _DEVELOPMENT_SECRET_PLACEHOLDER:
+    if DEBUG:
+        # Development only. A stable key should be set in .env for local JWTs.
+        SECRET_KEY = secrets.token_urlsafe(50)
+    else:
+        raise ImproperlyConfigured(
+            "SECRET_KEY must be set to a strong random value when DEBUG=False"
+        )
+
+_default_hosts = "localhost,127.0.0.1" if DEBUG else ""
 ALLOWED_HOSTS = [
-    h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()
+    host.strip() for host in os.getenv("ALLOWED_HOSTS", _default_hosts).split(",") if host.strip()
 ]
-
-if not DEBUG and SECRET_KEY == "dev-insecure-secret-key-do-not-use-in-production":
-    raise ImproperlyConfigured(
-        "SECRET_KEY must be set via environment variable in production"
-    )
+if not DEBUG and not ALLOWED_HOSTS:
+    raise ImproperlyConfigured("ALLOWED_HOSTS must be configured when DEBUG=False")
 
 # ---------------------------------------------------------------------------
 # Application definition
@@ -90,16 +104,28 @@ ASGI_APPLICATION = "agrilink.asgi.application"
 # ---------------------------------------------------------------------------
 # Database: PostgreSQL only (never SQLite)
 # ---------------------------------------------------------------------------
+_required_database_settings = ("DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST", "DB_PORT")
+_missing_database_settings = [name for name in _required_database_settings if not os.getenv(name)]
+if _missing_database_settings:
+    raise ImproperlyConfigured(
+        "Missing PostgreSQL environment settings: " + ", ".join(_missing_database_settings)
+    )
+
+_database_name = os.environ["DB_NAME"]
+_test_database_name = os.getenv("TEST_DB_NAME", f"test_{_database_name}")
+if _database_name == _test_database_name:
+    raise ImproperlyConfigured("TEST_DB_NAME must be different from DB_NAME")
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DB_NAME", "agrilink_db"),
-        "USER": os.getenv("DB_USER", "agrilink_app"),
-        "PASSWORD": os.getenv("DB_PASSWORD", ""),
-        "HOST": os.getenv("DB_HOST", "localhost"),
-        "PORT": os.getenv("DB_PORT", "5433"),
+        "NAME": _database_name,
+        "USER": os.environ["DB_USER"],
+        "PASSWORD": os.environ["DB_PASSWORD"],
+        "HOST": os.environ["DB_HOST"],
+        "PORT": os.environ["DB_PORT"],
         "TEST": {
-            "NAME": os.getenv("TEST_DB_NAME", "test_agrilink_db"),
+            "NAME": _test_database_name,
         },
     }
 }
@@ -119,6 +145,14 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+
+if not DEBUG:
+    SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", default=True)
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", default=True)
+    SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", default=True)
 
 # ---------------------------------------------------------------------------
 # Django REST Framework
