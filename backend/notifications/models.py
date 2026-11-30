@@ -1,30 +1,37 @@
-"""Notification and activity log models."""
+"""Notification and activity log models.
+
+Mapped onto ``agrilink.notifications`` and ``agrilink.activity_logs``
+(``managed = False``). ``notifications.read_at`` replaces the old
+``updated_at``; ``activity_logs`` uses a bigint PK and a ``details`` jsonb
+column. See design doc §1.13–1.14.
+"""
 import uuid
+
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+from accounts.models import User
 
 
 class Notification(models.Model):
     """An internal notification for a user."""
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column="notification_id")
     user = models.ForeignKey(
-        "accounts.User", on_delete=models.CASCADE, related_name="notifications"
+        User, on_delete=models.CASCADE, related_name="notifications", db_column="user_id"
     )
-    message = models.TextField(_("message"))
-    notification_type = models.CharField(_("type"), max_length=30, default="info")
-    is_read = models.BooleanField(_("is read"), default=False)
-    created_at = models.DateTimeField(_("created at"), auto_now_add=True)
-    updated_at = models.DateTimeField(_("updated at"), auto_now=True)
+    message = models.TextField(db_column="message")
+    notification_type = models.CharField(max_length=40, default="info", db_column="notification_type")
+    is_read = models.BooleanField(default=False, db_column="is_read")
+    created_at = models.DateTimeField(default=timezone.now, db_column="created_at")
+    read_at = models.DateTimeField(null=True, blank=True, db_column="read_at")
 
     class Meta:
-        db_table = "notifications_notification"
+        managed = False
+        db_table = "notifications"
         verbose_name = _("notification")
         verbose_name_plural = _("notifications")
-        indexes = [
-            models.Index(fields=["user"], name="notif_notif_user_idx"),
-            models.Index(fields=["is_read"], name="notif_notif_read_idx"),
-        ]
 
     def __str__(self):
         return f"Notification({self.user_id})"
@@ -33,28 +40,26 @@ class Notification(models.Model):
 class ActivityLog(models.Model):
     """An audit trail entry for an important system operation."""
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    id = models.BigIntegerField(primary_key=True, db_column="activity_log_id")
     user = models.ForeignKey(
-        "accounts.User",
+        User,
         on_delete=models.SET_NULL,
         related_name="activity_logs",
         null=True,
         blank=True,
+        db_column="user_id",
     )
-    action = models.CharField(_("action"), max_length=255)
-    entity_type = models.CharField(_("entity type"), max_length=100)
-    entity_id = models.CharField(_("entity id"), max_length=255)
-    created_at = models.DateTimeField(_("created at"), auto_now_add=True)
-    updated_at = models.DateTimeField(_("updated at"), auto_now=True)
+    action = models.CharField(max_length=160, db_column="action")
+    entity_type = models.CharField(max_length=100, db_column="entity_type")
+    entity_id = models.CharField(max_length=100, db_column="entity_id")
+    details = models.JSONField(null=True, blank=True, db_column="details")
+    created_at = models.DateTimeField(default=timezone.now, db_column="created_at")
 
     class Meta:
-        db_table = "notifications_activitylog"
+        managed = False
+        db_table = "activity_logs"
         verbose_name = _("activity log")
         verbose_name_plural = _("activity logs")
-        indexes = [
-            models.Index(fields=["user"], name="notif_act_user_idx"),
-            models.Index(fields=["entity_type", "entity_id"], name="notif_act_entity_idx"),
-        ]
 
     def __str__(self):
         return f"ActivityLog({self.action} {self.entity_type}:{self.entity_id})"

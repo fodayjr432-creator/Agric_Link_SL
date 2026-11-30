@@ -10,11 +10,24 @@ from django.db.models import Q
 from core.exceptions import BusinessRuleError
 from core.audit import record_activity
 from core.validators import require_non_empty, require_positive_number, require_non_negative_number
-from .models import ProductListing
+from .models import ProductListing, ProductCategory
 from accounts.services import AccountService
 
 
 class ListingService:
+    @staticmethod
+    def _resolve_category(category_name):
+        """Resolve a category name to the ``product_categories`` reference row.
+
+        The live schema stores a ``category_id`` foreign key, not a free-text
+        category string. Unknown names are rejected rather than silently mapped.
+        """
+        name = require_non_empty(category_name, "category")
+        category = ProductCategory.objects.filter(category_name__iexact=name).first()
+        if category is None:
+            raise BusinessRuleError(f"Category '{name}' does not exist")
+        return category
+
     @staticmethod
     def _require_farmer_profile(user_id):
         from accounts.models import User
@@ -38,7 +51,7 @@ class ListingService:
                        price_per_unit, description, collection_location):
         profile = ListingService._require_farmer_profile(user_id)
         product_name = require_non_empty(product_name, "product_name")
-        category = require_non_empty(category, "category")
+        category_obj = ListingService._resolve_category(category)
         quantity_available = require_positive_number(quantity_available, "quantity_available")
         unit = require_non_empty(unit, "unit")
         price_per_unit = require_positive_number(price_per_unit, "price_per_unit")
@@ -48,7 +61,7 @@ class ListingService:
         listing = ProductListing.objects.create(
             farmer=profile,
             product_name=product_name,
-            category=category,
+            category=category_obj,
             quantity_available=quantity_available,
             unit=unit,
             price_per_unit=price_per_unit,
@@ -76,6 +89,8 @@ class ListingService:
                 val = fields[key]
                 if key == "is_active":
                     val = bool(val)
+                elif key == "category":
+                    val = ListingService._resolve_category(val)
                 elif key in ("quantity_available", "price_per_unit"):
                     val = require_positive_number(val, key)
                 else:
@@ -120,7 +135,9 @@ class ListingService:
     @staticmethod
     def filter_by_category(category):
         category = require_non_empty(category, "category")
-        return ListingService.get_available().filter(category=category)
+        return ListingService.get_available().filter(
+            category__category_name__iexact=category
+        )
 
     @staticmethod
     def filter_by_location(location):

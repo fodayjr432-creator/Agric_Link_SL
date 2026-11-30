@@ -69,10 +69,11 @@ class TransporterService:
     @staticmethod
     def get_available_transporters():
         return User.objects.filter(
-            role="transporter", is_active=True,
+            role_ref__role_code="TRANSPORTER",
+            is_active=True,
             transporter_profile__availability_status="available",
         )
 
     @staticmethod
     def get_all_transporters():
-        return User.objects.filter(role="transporter", is_active=True)
+        return User.objects.filter(role_ref__role_code="TRANSPORTER", is_active=True)

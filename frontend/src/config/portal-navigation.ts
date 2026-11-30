@@ -14,5 +14,6 @@ export const portalNavigation: Record<PortalKey, NavigationItem[]> = {
     { label: "Marketplace", href: "/marketplace", icon: "basket" },
     { label: "Orders", href: "/dashboard/business-buyer/orders", icon: "orders" },
     { label: "Business profile", href: "/dashboard/business-buyer/profile", icon: "users" },
+    { label: "Notifications", href: "/dashboard/business-buyer/notifications", icon: "bell" },
   ],
 };

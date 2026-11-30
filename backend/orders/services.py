@@ -14,7 +14,7 @@ from django.db import transaction
 from core.exceptions import BusinessRuleError
 from core.audit import record_activity
 from core.validators import require_positive_number, require_non_empty
-from .models import Order, OrderItem
+from .models import Order, OrderItem, OrderFulfilment
 from products.models import ProductListing
 from accounts.services import AccountService
 
@@ -31,7 +31,7 @@ class OrderService:
     @staticmethod
     def _find_item(order, item_id):
         for item in order.items.all():
-            if str(item.id) == str(item_id):
+            if str(item.order_item_id) == str(item_id):
                 return item
         raise BusinessRuleError(f"Order item {item_id} not found in order {order.id}")
 
@@ -116,12 +116,23 @@ class OrderService:
             buyer=user.buyer_profile,
             status="Pending",
         )
+        # The live schema splits an order into per-farmer fulfilments; create one
+        # fulfilment per distinct farmer, then attach each line item to it.
+        fulfilments_by_farmer = {}
+        for entry in order_items:
+            farmer = entry["farmer"]
+            if farmer.pk not in fulfilments_by_farmer:
+                fulfilments_by_farmer[farmer.pk] = OrderFulfilment.objects.create(
+                    order=order, farmer=farmer, status="Pending",
+                )
         for entry in order_items:
             OrderItem.objects.create(
                 order=order,
+                fulfilment=fulfilments_by_farmer[entry["farmer"].pk],
                 listing=entry["listing"],
                 farmer=entry["farmer"],
                 quantity=entry["quantity"],
+                unit=entry["listing"].unit,
                 unit_price=entry["unit_price"],
             )
         order.recalculate_totals()
@@ -148,9 +159,10 @@ class OrderService:
             )
 
         item = OrderService._find_item(order, item_id)
-        if str(item.farmer_id) != str(user.farmer_profile.id):
+        farmer_profile = getattr(user, "farmer_profile", None)
+        if farmer_profile is None or str(item.farmer_id) != str(farmer_profile.id):
             raise BusinessRuleError(
-                f"Farmer is not authorised to manage order item {item.id}"
+                f"Farmer is not authorised to manage order item {item.order_item_id}"
             )
 
         if order.status != "Pending":
@@ -176,9 +188,10 @@ class OrderService:
             )
 
         item = OrderService._find_item(order, item_id)
-        if str(item.farmer_id) != str(user.farmer_profile.id):
+        farmer_profile = getattr(user, "farmer_profile", None)
+        if farmer_profile is None or str(item.farmer_id) != str(farmer_profile.id):
             raise BusinessRuleError(
-                f"Farmer is not authorised to manage order item {item.id}"
+                f"Farmer is not authorised to manage order item {item.order_item_id}"
             )
 
         if order.status != "Pending":
@@ -231,7 +244,7 @@ class OrderService:
             raise BusinessRuleError(f"User {user.username} is deactivated")
         if not user.is_buyer():
             raise BusinessRuleError("Only buyers can view buyer orders")
-        return Order.objects.filter(buyer__user_id=buyer_id).order_by("-created_at")
+        return Order.objects.filter(buyer__user_id=buyer_id).order_by("-placed_at")
 
     @staticmethod
     def get_orders_by_farmer(farmer_id):
@@ -244,13 +257,19 @@ class OrderService:
             raise BusinessRuleError(
                 f"User {user.username} ({user.role}) is not authorised for farmer operation"
             )
+        farmer_profile = getattr(user, "farmer_profile", None)
+        if farmer_profile is None:
+            raise BusinessRuleError("Farmer profile not found")
         result = []
         for order in Order.objects.all():
-            if any(str(item.farmer_id) == str(user.farmer_profile.id) for item in order.items.all()):
+            if any(
+                str(item.farmer_id) == str(farmer_profile.id)
+                for item in order.items.all()
+            ):
                 result.append(order)
         return result
 
     @staticmethod
     def get_all_orders():
-        return Order.objects.all().order_by("-created_at")
+        return Order.objects.all().order_by("-placed_at")
 

@@ -20,12 +20,15 @@ class MarketPriceService:
         price_per_unit = require_positive_number(price_per_unit, "price_per_unit")
         if observation_date is None:
             from django.utils import timezone
-            observation_date = timezone.now()
+            observation_date = timezone.now().date()
+        elif isinstance(observation_date, __import__("datetime").datetime):
+            observation_date = observation_date.date()
         price = MarketPrice.objects.create(
             product_name=product_name,
             location=location,
             price_per_unit=price_per_unit,
             observation_date=observation_date,
+            entered_by=actor,
         )
         record_activity(actor.id, "market_price_recorded", "market_price", price.id)
         return price

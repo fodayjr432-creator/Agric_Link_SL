@@ -13,8 +13,8 @@ class OrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
         fields = (
-            "id", "listing_id", "listing_name", "farmer_id",
-            "quantity", "unit_price", "subtotal",
+            "order_item_id", "listing_id", "listing_name", "farmer_id",
+            "quantity", "unit", "unit_price", "subtotal",
         )
         read_only_fields = fields
 
@@ -31,7 +31,7 @@ class OrderSerializer(serializers.ModelSerializer):
         model = Order
         fields = (
             "id", "order_reference", "buyer_id", "buyer_username", "status",
-            "subtotal", "total_value", "items", "created_at", "updated_at",
+            "subtotal", "total_value", "items", "placed_at", "updated_at",
         )
         read_only_fields = fields
 

@@ -13,14 +13,14 @@ class PaymentSerializer(serializers.ModelSerializer):
         fields = (
             "id", "payment_reference", "order_id", "order_reference",
             "amount", "method", "status", "held", "released",
-            "confirmed_at", "released_at", "created_at", "updated_at",
+            "confirmed_at", "released_at", "initiated_at", "updated_at",
         )
         read_only_fields = fields
 
 
 class PaymentInitiateSerializer(serializers.Serializer):
     order_id = serializers.UUIDField(required=True)
-    amount = serializers.DecimalField(required=True, max_digits=12, decimal_places=2, min_value=0)
+    amount = serializers.DecimalField(required=True, max_digits=14, decimal_places=2, min_value=0)
     method = serializers.CharField(required=True, max_length=100)
 
 

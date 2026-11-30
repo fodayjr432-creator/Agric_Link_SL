@@ -97,7 +97,7 @@ def user_list(request):
     users = AccountService.get_all_users()
     role = request.query_params.get("role")
     if role:
-        users = users.filter(role=role)
+        users = users.filter(role_ref__role_code__iexact=role)
     return Response(UserSerializer(users, many=True).data)
 
 

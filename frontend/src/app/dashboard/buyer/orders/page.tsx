@@ -31,7 +31,7 @@ export default function BuyerOrdersPage() {
     {filtered.length ? <DataTable rows={filtered} rowKey={(order) => order.id} columns={[
       { key: "reference", header: "Order", render: (order) => <Link className="font-medium text-primary hover:underline" href={`/dashboard/buyer/orders/${order.id}`}>{order.order_reference}</Link> },
       { key: "items", header: "Items", render: (order) => order.items.length },
-      { key: "status", header: "Status", render: (order) => <StatusBadge status={order.status === "Paid" ? "Payment state recorded" : order.status} /> },
+      { key: "status", header: "Status", render: (order) => <StatusBadge status={order.status} /> },
       { key: "total", header: "Total", render: (order) => formatSle(order.total_value) },
       { key: "date", header: "Placed", render: (order) => <span className="text-sm text-muted-foreground">{formatDateTime(order.created_at)}</span> },
       { key: "action", header: "", render: (order) => <Button asChild size="sm" variant="outline"><Link href={`/dashboard/buyer/orders/${order.id}`}>View order</Link></Button> },

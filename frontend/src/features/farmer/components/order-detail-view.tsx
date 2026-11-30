@@ -45,7 +45,9 @@ export function OrderDetailView({ orderId, currentUserId }: OrderDetailViewProps
   return <>
     <PageHeading
       title={`Order ${order.order_reference}`}
-      description="Buyer order containing your produce. Accept or reject each of your items below."
+      description={order.status === "Pending"
+        ? "Buyer order containing your produce. Accept or reject each of your items below."
+        : "Buyer order containing your produce. This order is no longer awaiting your decision."}
       action={<Button asChild variant="outline"><Link href="/dashboard/farmer/orders"><ArrowLeft aria-hidden="true" className="size-4" />Back to orders</Link></Button>}
     />
     <div className="grid gap-4 md:grid-cols-4">
@@ -88,6 +90,14 @@ export function OrderDetailView({ orderId, currentUserId }: OrderDetailViewProps
           })}
           {order.items.length === 0 && <p className="text-sm text-muted-foreground">This order has no line items.</p>}
         </div>
+      </CardContent>
+    </Card>
+    <Card className="mt-6">
+      <CardHeader><CardTitle>Transaction summary</CardTitle><p className="text-sm text-muted-foreground">Amounts come directly from the order record.</p></CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        <div className="flex justify-between"><span className="text-muted-foreground">Produce subtotal</span><span className="font-medium">{formatSle(order.subtotal)}</span></div>
+        <div className="flex justify-between border-t pt-2"><span className="text-muted-foreground">Order total</span><span className="font-semibold">{formatSle(order.total_value)}</span></div>
+        <p className="rounded-lg bg-secondary p-3 text-xs leading-5 text-secondary-foreground">A 5% commission, paid by the farmer, applies to successful transactions. The commission amount and your net proceeds are not shown because the backend does not yet calculate or return them. Delivery charges are paid by the buyer and are not part of this summary.</p>
       </CardContent>
     </Card>
     <p className="mt-6 text-sm text-muted-foreground">Created {formatDateTime(order.created_at)} &middot; Updated {formatDateTime(order.updated_at)}</p>

@@ -71,7 +71,7 @@ describe("profile completion and redirects", () => {
   });
 
   it("sends complete business buyers to the dashboard", () => {
-    expect(destinationForUser({ ...user, role: "buyer" }, buyerProfile)).toBe("/dashboard/buyer");
+    expect(destinationForUser({ ...user, role: "buyer" }, buyerProfile)).toBe("/dashboard/business-buyer");
   });
 
   it("does not require a role profile for administrator dashboards", () => {

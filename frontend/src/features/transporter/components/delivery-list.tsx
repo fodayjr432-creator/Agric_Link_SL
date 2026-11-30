@@ -6,18 +6,8 @@ import { ArrowUpRight, MapPin, PackageCheck } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusBadge } from "@/components/shared/status-badge";
 import type { TransporterDelivery } from "@/lib/transporter/types";
-
-const statusStyles: Record<TransporterDelivery["status"], string> = {
-  "Pending Assignment": "bg-amber-50 text-amber-800 ring-amber-200",
-  Assigned: "bg-blue-50 text-blue-800 ring-blue-200",
-  "Pickup Scheduled": "bg-indigo-50 text-indigo-800 ring-indigo-200",
-  Collected: "bg-violet-50 text-violet-800 ring-violet-200",
-  "In Transit": "bg-primary-soft text-primary ring-primary/20",
-  Delivered: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-  Failed: "bg-destructive/10 text-destructive ring-destructive/20",
-  Cancelled: "bg-muted text-muted-foreground ring-border",
-};
 
 export function DeliveryList({ deliveries, emptyTitle = "No deliveries yet", emptyDescription = "Assigned deliveries will appear here when an administrator assigns them to you." }: {
   deliveries: TransporterDelivery[]; emptyTitle?: string; emptyDescription?: string;
@@ -31,7 +21,7 @@ export function DeliveryList({ deliveries, emptyTitle = "No deliveries yet", emp
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="text-xs text-muted-foreground">{delivery.delivery_reference}</p><h2 className="mt-1 font-semibold">Order {delivery.order_reference}</h2></div>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${statusStyles[delivery.status]}`}>{delivery.status}</span>
+          <StatusBadge status={delivery.status} />
         </div>
         <div className="space-y-2 text-sm text-secondary">
           <p className="flex gap-2"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" /><span><span className="font-medium text-foreground">Pickup</span> · {delivery.pickup_location}</span></p>

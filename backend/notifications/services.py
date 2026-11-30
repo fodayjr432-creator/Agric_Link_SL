@@ -34,8 +34,10 @@ class NotificationService:
         except Notification.DoesNotExist:
             from core.exceptions import BusinessRuleError
             raise BusinessRuleError(f"Notification {notification_id} not found")
+        from django.utils import timezone
         notif.is_read = True
-        notif.save(update_fields=["is_read", "updated_at"])
+        notif.read_at = timezone.now()
+        notif.save(update_fields=["is_read", "read_at"])
         return notif
 
     @staticmethod

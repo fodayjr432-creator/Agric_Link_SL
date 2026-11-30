@@ -48,7 +48,9 @@ def create_delivery_request(request):
         )
     except BusinessRuleError as exc:
         return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-    return Response(DeliverySerializer(delivery).data, status=status.HTTP_201_CREATED)
+    return Response(
+        DeliverySerializer(delivery, many=True).data, status=status.HTTP_201_CREATED
+    )
 
 
 @api_view(["POST"])
@@ -148,7 +150,7 @@ def cancel_delivery(request, delivery_id):
 @permission_classes([IsBuyer])
 def confirm_delivery(request, delivery_id):
     if not Delivery.objects.filter(
-        pk=delivery_id, order__buyer__user_id=request.user.id
+        pk=delivery_id, fulfilment__order__buyer__user_id=request.user.id
     ).exists():
         return Response({"error": "Delivery not found"}, status=status.HTTP_404_NOT_FOUND)
     try:
@@ -165,7 +167,7 @@ def delivery_detail(request, delivery_id):
     if delivery is None:
         return Response({"error": "Delivery not found"}, status=status.HTTP_404_NOT_FOUND)
     user = request.user
-    is_buyer = delivery.order.buyer.user_id == user.id
+    is_buyer = delivery.fulfilment.order.buyer.user_id == user.id
     is_assigned_transporter = (
         delivery.transporter_id and delivery.transporter.user_id == user.id
     )

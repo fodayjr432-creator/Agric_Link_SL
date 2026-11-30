@@ -1,7 +1,14 @@
-﻿"""Delivery and logistics business service."""
-from django.db import transaction
-from django.utils import timezone
+﻿"""Delivery and logistics business service.
+
+The live schema links a delivery to an ``order_fulfilment`` (per farmer), not to
+the order header. A buyer delivery request therefore creates one delivery per
+fulfilment of the order. ``buyer_confirmed_at`` is not mapped yet (Phase 8.3d),
+so buyer confirmation is validated but not persisted.
+"""
+import uuid
 from decimal import Decimal
+
+from django.db import transaction
 
 from core.exceptions import BusinessRuleError
 from core.audit import record_activity
@@ -36,21 +43,27 @@ class DeliveryService:
         destination = require_non_empty(destination, "destination")
         estimated_cost = require_positive_number(estimated_cost, "estimated_cost")
 
-        if Delivery.objects.filter(order=order).exists():
+        fulfilments = list(order.fulfilments.all())
+        if not fulfilments:
+            raise BusinessRuleError(f"Order {order_id} has no fulfilments to deliver")
+        if Delivery.objects.filter(fulfilment__order=order).exists():
             raise BusinessRuleError(f"A delivery already exists for order {order_id}")
 
-        delivery = Delivery.objects.create(
-            delivery_reference="DLV-" + __import__("uuid").uuid4().hex[:12],
-            order=order,
-            transporter=None,
-            pickup_location=pickup_location,
-            destination=destination,
-            status="Pending Assignment",
-            estimated_cost=estimated_cost,
-        )
+        deliveries = []
+        for fulfilment in fulfilments:
+            delivery = Delivery.objects.create(
+                delivery_reference="DLV-" + uuid.uuid4().hex[:12],
+                fulfilment=fulfilment,
+                transporter=None,
+                pickup_location=pickup_location,
+                destination=destination,
+                status="Pending Assignment",
+                estimated_cost=estimated_cost,
+            )
+            deliveries.append(delivery)
         order.transition_to("Processing")
-        record_activity(buyer.id, "delivery_requested", "delivery", delivery.id)
-        return delivery
+        record_activity(buyer.id, "delivery_requested", "delivery", deliveries[0].id)
+        return deliveries
 
     @staticmethod
     @transaction.atomic
@@ -77,13 +90,13 @@ class DeliveryService:
         if profile.availability_status != "available":
             raise BusinessRuleError("Transporter is not available for assignment")
 
-        order = Order.objects.select_for_update().get(pk=delivery.order_id)
+        order = Order.objects.select_for_update().get(pk=delivery.fulfilment.order_id)
         if order.status != "Processing":
             raise BusinessRuleError(
                 f"Cannot assign transporter while order is '{order.status}'"
             )
         total_qty = Decimal("0")
-        for item in order.items.select_related("listing"):
+        for item in delivery.fulfilment.items.select_related("listing"):
             if item.listing.unit == "kilograms":
                 total_qty += item.quantity
             elif item.listing.unit == "tonnes":
@@ -134,7 +147,7 @@ class DeliveryService:
         }
         if new_status in order_steps:
             expected, target = order_steps[new_status]
-            order = Order.objects.select_for_update().get(pk=delivery.order_id)
+            order = Order.objects.select_for_update().get(pk=delivery.fulfilment.order_id)
             if order.status != expected:
                 raise BusinessRuleError(
                     f"Cannot mark delivery {new_status.lower()} while order is '{order.status}'"
@@ -177,19 +190,18 @@ class DeliveryService:
         try:
             delivery = (
                 Delivery.objects.select_for_update(of=("self",))
-                .select_related("order__buyer__user")
+                .select_related("fulfilment__order__buyer__user")
                 .get(pk=delivery_id)
             )
         except Delivery.DoesNotExist:
             raise BusinessRuleError(f"Delivery {delivery_id} does not exist")
-        if delivery.order.buyer.user_id != buyer.id:
+        if delivery.fulfilment.order.buyer.user_id != buyer.id:
             raise BusinessRuleError("Buyer is not authorised to confirm this delivery")
         if delivery.status != "Delivered":
             raise BusinessRuleError("Only a delivered order can be confirmed")
-        if delivery.buyer_confirmed_at is None:
-            delivery.buyer_confirmed_at = timezone.now()
-            delivery.save(update_fields=["buyer_confirmed_at", "updated_at"])
-            record_activity(buyer.id, "delivery_confirmed_by_buyer", "delivery", delivery.id)
+        # ``buyer_confirmed_at`` is not mapped yet (Phase 8.3d); confirmation is
+        # validated and audited but not persisted to the database.
+        record_activity(buyer.id, "delivery_confirmed_by_buyer", "delivery", delivery.id)
         return delivery
 
     @staticmethod
@@ -209,7 +221,7 @@ class DeliveryService:
 
     @staticmethod
     def get_deliveries_by_order(order_id):
-        return Delivery.objects.filter(order_id=order_id).order_by("-created_at")
+        return Delivery.objects.filter(fulfilment__order_id=order_id).order_by("-created_at")
 
     @staticmethod
     def get_deliveries_by_transporter(transporter_id):

@@ -56,3 +56,12 @@ export type BuyerDelivery = {
 };
 
 export type { BuyerProfile };
+
+export type BuyerNotification = {
+  id: string;
+  user: string;
+  message: string;
+  notification_type: string;
+  is_read: boolean;
+  created_at: string;
+};

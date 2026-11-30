@@ -1,7 +1,14 @@
-"""Profile signals: auto-create role-specific profile on user registration.
+"""Profile signals.
 
-Mirrors the prototype behaviour where registration attaches a role-specific
-profile to the user.
+The live ``agrilink`` profile tables have NOT NULL / CHECK columns that an
+empty auto-created profile would violate (e.g. ``transporter_profiles`` requires
+``vehicle_capacity_kg > 0`` and ``vehicle_type``; ``farmer_profiles`` requires
+``farm_location``). Auto-creating blank profiles on registration is therefore
+disabled; role profiles are created explicitly through the profile endpoints
+(``POST /farmers/profile/``, ``/buyers/profile/``, ``/transporters/profile/``),
+which use ``update_or_create`` and supply the required fields.
+
+This is a documented, intentional contract change from the previous behaviour.
 """
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -11,14 +18,5 @@ from .models import User
 
 @receiver(post_save, sender=User)
 def create_user_profile(sender, instance, created, **kwargs):
-    if not created:
-        return
-    if instance.is_farmer():
-        from farmers.models import FarmerProfile
-        FarmerProfile.objects.create(user=instance)
-    elif instance.is_buyer():
-        from buyers.models import BuyerProfile
-        BuyerProfile.objects.create(user=instance)
-    elif instance.is_transporter():
-        from transporters.models import TransporterProfile
-        TransporterProfile.objects.create(user=instance)
+    # Intentionally a no-op: profiles are created explicitly (see module docstring).
+    return

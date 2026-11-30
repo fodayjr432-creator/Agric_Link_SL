@@ -1,5 +1,5 @@
 import { browserApiRequest } from "@/lib/api/browser";
-import type { BuyerDelivery, BuyerOrder, BuyerPayment, BuyerProfile } from "./types";
+import type { BuyerDelivery, BuyerNotification, BuyerOrder, BuyerPayment, BuyerProfile } from "./types";
 
 export const buyerApi = {
   profile: () => browserApiRequest<BuyerProfile>("buyers/profile/me"),
@@ -21,4 +21,7 @@ export const buyerApi = {
     browserApiRequest<BuyerDelivery>("deliveries", { method: "POST", body: JSON.stringify(input) }),
   confirmDelivery: (deliveryId: string) =>
     browserApiRequest<BuyerDelivery>(`deliveries/${encodeURIComponent(deliveryId)}/confirm`, { method: "POST" }),
+  notifications: () => browserApiRequest<BuyerNotification[]>("/notifications"),
+  markNotificationRead: (id: string) =>
+    browserApiRequest<BuyerNotification>(`/notifications/${encodeURIComponent(id)}/read`, { method: "PATCH" }),
 };

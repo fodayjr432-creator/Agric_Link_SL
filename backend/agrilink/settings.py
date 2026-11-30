@@ -137,6 +137,13 @@ _test_database_name = os.getenv("TEST_DB_NAME", f"test_{_database_name}")
 if _database_name == _test_database_name:
     raise ImproperlyConfigured("TEST_DB_NAME must be different from DB_NAME")
 
+# Application tables live in the ``agrilink`` schema. Django resolves
+# unqualified table names via search_path (agrilink first, then public), so
+# ``db_table='users'`` resolves to ``agrilink.users`` and framework tables
+# (django_migrations, etc.) land in ``agrilink`` without colliding with any
+# existing object (design doc R5). Override with DB_SEARCH_PATH if needed.
+_db_search_path = os.getenv("DB_SEARCH_PATH", "agrilink,public").strip()
+
 # Supabase Session Pooler (Supavisor) holds one server-side connection per
 # client session. Django persistent connections therefore occupy a pooler
 # slot for their lifetime. CONN_MAX_AGE is deliberately finite (never
@@ -154,6 +161,7 @@ DATABASES = {
         "OPTIONS": {
             "sslmode": _database_sslmode,
             "connect_timeout": _database_connect_timeout,
+            "options": f"-c search_path={_db_search_path}",
         },
         "TEST": {
             "NAME": _test_database_name,
@@ -166,6 +174,11 @@ DATABASES = {
 # ---------------------------------------------------------------------------
 AUTH_USER_MODEL = "accounts.User"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Custom authentication against agrilink.users (password_hash, role_id).
+AUTHENTICATION_BACKENDS = [
+    "accounts.backends.AgrilinkDatabaseBackend",
+]
 
 # ---------------------------------------------------------------------------
 # Internationalization

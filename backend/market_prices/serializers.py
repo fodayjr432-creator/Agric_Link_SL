@@ -14,7 +14,7 @@ class MarketPriceSerializer(serializers.ModelSerializer):
 
 
 class MarketPriceRecordSerializer(serializers.Serializer):
-    product_name = serializers.CharField(required=True, max_length=255)
-    location = serializers.CharField(required=True, max_length=255)
-    price_per_unit = serializers.DecimalField(required=True, max_digits=12, decimal_places=2, min_value=0)
-    observation_date = serializers.DateTimeField(required=False)
+    product_name = serializers.CharField(required=True, max_length=150)
+    location = serializers.CharField(required=True, max_length=180)
+    price_per_unit = serializers.DecimalField(required=True, max_digits=14, decimal_places=2, min_value=0)
+    observation_date = serializers.DateField(required=False)

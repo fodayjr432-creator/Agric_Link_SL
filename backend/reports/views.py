@@ -15,9 +15,9 @@ from payments.models import Payment
 @api_view(["GET"])
 @permission_classes([IsAdministrator])
 def generate_report(request):
-    total_farmers = User.objects.filter(role="farmer").count()
-    total_buyers = User.objects.filter(role="buyer").count()
-    total_transporters = User.objects.filter(role="transporter").count()
+    total_farmers = User.objects.filter(role_ref__role_code__iexact="FARMER").count()
+    total_buyers = User.objects.filter(role_ref__role_code__iexact="BUYER").count()
+    total_transporters = User.objects.filter(role_ref__role_code__iexact="TRANSPORTER").count()
     total_active_listings = ProductListing.objects.filter(
         is_active=True, quantity_available__gt=0
     ).count()

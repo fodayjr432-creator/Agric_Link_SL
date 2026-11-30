@@ -1,31 +1,34 @@
-"""Farmer management models."""
-import uuid
+"""Farmer management models (mapped onto ``agrilink.farmer_profiles``)."""
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+from accounts.models import User
 
 
 class FarmerProfile(models.Model):
-    """Extended profile for a farmer user (one-to-one with User)."""
+    """Extended profile for a farmer user (one-to-one with ``users``)."""
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.OneToOneField(
-        "accounts.User", on_delete=models.CASCADE, related_name="farmer_profile"
+        User,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="farmer_profile",
+        db_column="farmer_id",
     )
-    farm_location = models.CharField(_("farm location"), max_length=255, blank=True)
-    farm_size_hectares = models.FloatField(
-        _("farm size (hectares)"), null=True, blank=True
+    farm_location = models.TextField(db_column="farm_location")
+    farm_size_hectares = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, db_column="farm_size_hectares"
     )
-    community = models.CharField(_("community"), max_length=255, blank=True)
-    created_at = models.DateTimeField(_("created at"), auto_now_add=True)
-    updated_at = models.DateTimeField(_("updated at"), auto_now=True)
+    community = models.CharField(max_length=140, null=True, blank=True, db_column="community")
+    created_at = models.DateTimeField(default=timezone.now, db_column="created_at")
+    updated_at = models.DateTimeField(default=timezone.now, db_column="updated_at")
 
     class Meta:
-        db_table = "farmers_farmerprofile"
+        managed = False
+        db_table = "farmer_profiles"
         verbose_name = _("farmer profile")
         verbose_name_plural = _("farmer profiles")
-        indexes = [
-            models.Index(fields=["user"], name="farmers_profile_user_idx"),
-        ]
 
     def __str__(self):
-        return f"FarmerProfile({self.user.username})"
+        return f"FarmerProfile({self.user_id})"

@@ -5,9 +5,9 @@ from .models import Delivery
 
 @admin.register(Delivery)
 class DeliveryAdmin(admin.ModelAdmin):
-    list_display = ("delivery_reference", "order", "transporter", "status", "estimated_cost")
+    list_display = ("delivery_reference", "fulfilment", "transporter", "status", "estimated_cost")
     list_filter = ("status",)
-    search_fields = ("delivery_reference", "order__order_reference")
+    search_fields = ("delivery_reference", "fulfilment__order__order_reference")
     readonly_fields = [field.name for field in Delivery._meta.fields]
 
     def has_add_permission(self, request):

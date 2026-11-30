@@ -12,20 +12,23 @@ class FarmerProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = FarmerProfile
         fields = (
-            "id", "user_id", "username", "farm_location",
+            "user_id", "username", "farm_location",
             "farm_size_hectares", "community", "created_at", "updated_at",
         )
 
 
 class FarmerProfileCreateSerializer(serializers.Serializer):
     farm_location = serializers.CharField(required=True, max_length=255)
-    farm_size_hectares = serializers.FloatField(required=False, allow_null=True)
-    community = serializers.CharField(required=False, max_length=255, allow_blank=True)
+    farm_size_hectares = serializers.DecimalField(
+        required=False, allow_null=True, max_digits=12, decimal_places=2, min_value=0
+    )
+    community = serializers.CharField(required=False, max_length=140, allow_blank=True)
 
 
 class ProductListingSerializer(serializers.ModelSerializer):
     farmer_id = serializers.UUIDField(source="farmer.user.id", read_only=True)
     farmer_username = serializers.CharField(source="farmer.user.username", read_only=True)
+    category = serializers.CharField(source="category.category_name", read_only=True)
     is_available = serializers.BooleanField(read_only=True)
 
     class Meta:
@@ -40,16 +43,14 @@ class ProductListingSerializer(serializers.ModelSerializer):
 
 
 class ProductListingCreateSerializer(serializers.Serializer):
-    product_name = serializers.CharField(required=True, max_length=255)
-    category = serializers.ChoiceField(
-        choices=[(c, c) for c in ("Grains", "Tubers", "Vegetables", "Fruits",
-                                  "Legumes", "Livestock", "Poultry", "Fish",
-                                  "Oil Palm", "Cocoa", "Coffee", "Other")]
+    product_name = serializers.CharField(required=True, max_length=150)
+    category = serializers.CharField(required=True, max_length=80)
+    quantity_available = serializers.DecimalField(
+        required=True, max_digits=14, decimal_places=3, min_value=0
     )
-    quantity_available = serializers.DecimalField(required=True, max_digits=12, decimal_places=2, min_value=0)
-    unit = serializers.ChoiceField(
-        choices=[(u, u) for u in ("bags", "kilograms", "tonnes", "crates")]
+    unit = serializers.CharField(required=True, max_length=30)
+    price_per_unit = serializers.DecimalField(
+        required=True, max_digits=14, decimal_places=2, min_value=0
     )
-    price_per_unit = serializers.DecimalField(required=True, max_digits=12, decimal_places=2, min_value=0)
-    description = serializers.CharField(required=True, allow_blank=False)
+    description = serializers.CharField(required=False, allow_blank=True, default="")
     collection_location = serializers.CharField(required=True, max_length=255)

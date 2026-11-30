@@ -11,7 +11,7 @@ class TransporterProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = TransporterProfile
         fields = (
-            "id", "user_id", "username", "vehicle_type",
+            "user_id", "username", "vehicle_type",
             "vehicle_capacity_kg", "operating_locations",
             "availability_status", "created_at", "updated_at",
         )

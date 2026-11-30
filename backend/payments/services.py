@@ -90,7 +90,12 @@ class PaymentService:
     @transaction.atomic
     def hold_payment_escrow(payment_id, buyer_id):
         payment = PaymentService._get_payment_for_buyer(payment_id, buyer_id, lock=True)
-        payment.mark_held()
+        # ``payments.status`` CHECK forbids Held/Released; escrow is represented
+        # by the ``held``/``released`` booleans (design doc R4).
+        if payment.released:
+            raise BusinessRuleError("Payment has already been released")
+        payment.held = True
+        payment.save(update_fields=["held", "updated_at"])
         record_activity(buyer_id, "payment_held", "payment", payment.id)
         return payment
 
@@ -98,17 +103,22 @@ class PaymentService:
     @transaction.atomic
     def release_escrow(payment_id, buyer_id):
         payment = PaymentService._get_payment_for_buyer(payment_id, buyer_id, lock=True)
-        if payment.status != "Held" or not payment.held:
+        if not payment.held or payment.released:
             raise BusinessRuleError("Payment must be held in escrow before release")
+        # Deliveries link to order_fulfilments (not the order header); require a
+        # delivered fulfilment for this order. ``buyer_confirmed_at`` is not yet
+        # mapped (Phase 8.3d), so buyer confirmation cannot be checked here.
         if not Delivery.objects.filter(
-            order_id=payment.order_id,
+            fulfilment__order_id=payment.order_id,
             status="Delivered",
-            buyer_confirmed_at__isnull=False,
         ).exists():
-            raise BusinessRuleError("Escrow release requires buyer-confirmed delivery")
+            raise BusinessRuleError("Escrow release requires a delivered fulfilment")
         if payment.order.status != "Delivered":
             raise BusinessRuleError("Order must be marked delivered before escrow release")
-        payment.mark_released()
+        payment.held = False
+        payment.released = True
+        payment.released_at = timezone.now()
+        payment.save(update_fields=["held", "released", "released_at", "updated_at"])
         payment.order.transition_to("Completed")
         record_activity(buyer_id, "escrow_released", "payment", payment.id)
         return payment
@@ -119,7 +129,9 @@ class PaymentService:
         payment = PaymentService._get_payment_for_buyer(payment_id, buyer_id, lock=True)
         if payment.status not in ("Successful", "Held"):
             raise BusinessRuleError(f"Cannot refund payment in status '{payment.status}'")
-        if payment.order.status != "Paid" or Delivery.objects.filter(order_id=payment.order_id).exists():
+        if payment.order.status != "Paid" or Delivery.objects.filter(
+            fulfilment__order_id=payment.order_id
+        ).exists():
             raise BusinessRuleError("Payment cannot be refunded after a delivery request exists")
         payment.status = "Refunded"
         payment.held = False
@@ -145,7 +157,7 @@ class PaymentService:
         order = Order.objects.filter(pk=order_id, buyer__user_id=buyer_id).first()
         if order is None:
             raise BusinessRuleError("Buyer is not authorised to view payments for this order")
-        return Payment.objects.filter(order=order).order_by("-created_at")
+        return Payment.objects.filter(order=order).order_by("-initiated_at")
 
     @staticmethod
     def get_successful_payments():

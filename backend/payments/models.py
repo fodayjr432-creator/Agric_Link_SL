@@ -1,70 +1,104 @@
-"""Payment management models."""
+"""Payment and escrow models.
+
+Mapped onto ``agrilink.payments``, ``agrilink.escrow_transactions`` and
+``agrilink.payment_allocations`` (``managed = False``).
+
+The live ``payments.status`` CHECK forbids ``Held``/``Released``; escrow is
+represented by ``escrow_transactions`` rows plus the ``held``/``released``
+booleans. See design doc R4.
+"""
 import uuid
 from decimal import Decimal
-from django.core.validators import MinValueValidator
+
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core.constants import PAYMENT_STATUSES_WITH_ESCROW
+from orders.models import Order, OrderFulfilment
+from core.constants import PAYMENT_STATUSES
+
+CURRENCY_SLE = "SLE"
 
 
 class Payment(models.Model):
-    """Simulated payment record associated with an order."""
+    """Simulated payment record associated with an order (one per order)."""
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    payment_reference = models.CharField(
-        _("payment reference"), max_length=50, unique=True
-    )
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column="payment_id")
+    payment_reference = models.CharField(max_length=50, unique=True, db_column="payment_reference")
     order = models.OneToOneField(
-        "orders.Order", on_delete=models.PROTECT, related_name="payment"
+        Order, on_delete=models.PROTECT, related_name="payment", db_column="order_id"
     )
-    amount = models.DecimalField(
-        _("amount"), max_digits=12, decimal_places=2,
-        validators=[MinValueValidator(Decimal("0"))],
-    )
-    method = models.CharField(_("method"), max_length=100)
+    amount = models.DecimalField(max_digits=14, decimal_places=2, db_column="amount")
+    currency_code = models.CharField(max_length=3, default=CURRENCY_SLE, db_column="currency_code")
+    method = models.CharField(max_length=40, db_column="method")
     status = models.CharField(
-        _("status"),
-        max_length=20,
-        choices=[(s, s) for s in PAYMENT_STATUSES_WITH_ESCROW],
-        default="Pending",
+        max_length=20, choices=[(s, s) for s in PAYMENT_STATUSES], default="Pending", db_column="status"
     )
-    held = models.BooleanField(_("held"), default=False)
-    released = models.BooleanField(_("released"), default=False)
-    confirmed_at = models.DateTimeField(_("confirmed at"), null=True, blank=True)
-    released_at = models.DateTimeField(_("released at"), null=True, blank=True)
-    created_at = models.DateTimeField(_("created at"), auto_now_add=True)
-    updated_at = models.DateTimeField(_("updated at"), auto_now=True)
+    held = models.BooleanField(default=False, db_column="held")
+    released = models.BooleanField(default=False, db_column="released")
+    provider_reference = models.CharField(max_length=160, null=True, blank=True, db_column="provider_reference")
+    is_simulated = models.BooleanField(default=True, db_column="is_simulated")
+    initiated_at = models.DateTimeField(default=timezone.now, db_column="initiated_at")
+    confirmed_at = models.DateTimeField(null=True, blank=True, db_column="confirmed_at")
+    released_at = models.DateTimeField(null=True, blank=True, db_column="released_at")
+    updated_at = models.DateTimeField(default=timezone.now, db_column="updated_at")
 
     class Meta:
-        db_table = "payments_payment"
+        managed = False
+        db_table = "payments"
         verbose_name = _("payment")
         verbose_name_plural = _("payments")
-        indexes = [
-            models.Index(fields=["order"], name="payments_payment_order_idx"),
-            models.Index(fields=["status"], name="payments_payment_status_idx"),
-            models.Index(fields=["held"], name="payments_payment_held_idx"),
-            models.Index(fields=["released"], name="payments_payment_released_idx"),
-        ]
 
     def __str__(self):
         return self.payment_reference
 
-    def mark_held(self):
-        if self.status != "Successful":
-            raise ValueError("Only successful payments can be held in escrow")
-        self.held = True
-        self.status = "Held"
-        self.save(update_fields=["held", "status", "updated_at"])
 
-    def mark_released(self):
-        if not self.held:
-            raise ValueError("Payment must be held before it can be released")
-        if self.released:
-            raise ValueError("Payment has already been released")
-        from django.utils import timezone
+class EscrowTransaction(models.Model):
+    """Read/write mapping of ``agrilink.escrow_transactions``."""
 
-        self.released = True
-        self.status = "Released"
-        self.released_at = timezone.now()
-        self.save(update_fields=["released", "status", "released_at", "updated_at"])
+    escrow_transaction_id = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False, db_column="escrow_transaction_id"
+    )
+    payment = models.ForeignKey(
+        Payment, on_delete=models.RESTRICT, related_name="escrow_transactions", db_column="payment_id"
+    )
+    fulfilment = models.ForeignKey(
+        OrderFulfilment, on_delete=models.RESTRICT, null=True, blank=True, related_name="escrow_transactions", db_column="fulfilment_id"
+    )
+    transaction_type = models.CharField(max_length=20, db_column="transaction_type")
+    amount = models.DecimalField(max_digits=14, decimal_places=2, db_column="amount")
+    currency_code = models.CharField(max_length=3, default=CURRENCY_SLE, db_column="currency_code")
+    related_user_id = models.ForeignKey(
+        "accounts.User", on_delete=models.RESTRICT, null=True, blank=True, related_name="+", db_column="related_user_id"
+    )
+    reference_note = models.TextField(null=True, blank=True, db_column="reference_note")
+    created_at = models.DateTimeField(default=timezone.now, db_column="created_at")
+
+    class Meta:
+        managed = False
+        db_table = "escrow_transactions"
+        verbose_name = _("escrow transaction")
+        verbose_name_plural = _("escrow transactions")
+
+
+class PaymentAllocation(models.Model):
+    """Read/write mapping of ``agrilink.payment_allocations`` (per-fulfilment split)."""
+
+    allocation_id = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False, db_column="allocation_id"
+    )
+    payment = models.ForeignKey(
+        Payment, on_delete=models.RESTRICT, related_name="allocations", db_column="payment_id"
+    )
+    fulfilment = models.ForeignKey(
+        OrderFulfilment, on_delete=models.RESTRICT, related_name="allocations", db_column="fulfilment_id"
+    )
+    amount = models.DecimalField(max_digits=14, decimal_places=2, db_column="amount")
+    currency_code = models.CharField(max_length=3, default=CURRENCY_SLE, db_column="currency_code")
+    created_at = models.DateTimeField(default=timezone.now, db_column="created_at")
+
+    class Meta:
+        managed = False
+        db_table = "payment_allocations"
+        verbose_name = _("payment allocation")
+        verbose_name_plural = _("payment allocations")

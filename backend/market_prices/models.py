@@ -1,33 +1,32 @@
-"""Market price intelligence models."""
-import uuid
-from decimal import Decimal
-from django.core.validators import MinValueValidator
+"""Market price intelligence models (mapped onto ``agrilink.market_prices``)."""
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+CURRENCY_SLE = "SLE"
 
 
 class MarketPrice(models.Model):
     """A recorded market price observation."""
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    product_name = models.CharField(_("product name"), max_length=255)
-    location = models.CharField(_("location"), max_length=255)
-    price_per_unit = models.DecimalField(
-        _("price per unit"), max_digits=12, decimal_places=2,
-        validators=[MinValueValidator(Decimal("0"))],
+    id = models.BigIntegerField(primary_key=True, db_column="market_price_id")
+    product_name = models.CharField(max_length=150, db_column="product_name")
+    location = models.CharField(max_length=180, db_column="location")
+    price_per_unit = models.DecimalField(max_digits=14, decimal_places=2, db_column="price_per_unit")
+    currency_code = models.CharField(max_length=3, default=CURRENCY_SLE, db_column="currency_code")
+    unit = models.CharField(max_length=30, db_column="unit")
+    observation_date = models.DateField(db_column="observation_date")
+    entered_by = models.ForeignKey(
+        "accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+", db_column="entered_by"
     )
-    observation_date = models.DateTimeField(_("observation date"))
-    created_at = models.DateTimeField(_("created at"), auto_now_add=True)
+    is_verified = models.BooleanField(default=False, db_column="is_verified")
+    created_at = models.DateTimeField(default=timezone.now, db_column="created_at")
 
     class Meta:
-        db_table = "market_prices_marketprice"
+        managed = False
+        db_table = "market_prices"
         verbose_name = _("market price")
         verbose_name_plural = _("market prices")
-        indexes = [
-            models.Index(fields=["product_name"], name="market_prices_product_idx"),
-            models.Index(fields=["location"], name="market_prices_location_idx"),
-            models.Index(fields=["observation_date"], name="market_prices_date_idx"),
-        ]
 
     def __str__(self):
         return f"{self.product_name} @ {self.location}: {self.price_per_unit}"

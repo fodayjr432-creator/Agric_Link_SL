@@ -12,7 +12,7 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ("order_reference", "buyer", "status", "total_value", "created_at")
+    list_display = ("order_reference", "buyer", "status", "total_value", "placed_at")
     list_filter = ("status",)
     search_fields = ("order_reference", "buyer__user__username")
     inlines = [OrderItemInline]
@@ -27,7 +27,7 @@ class OrderAdmin(admin.ModelAdmin):
 
 @admin.register(OrderItem)
 class OrderItemAdmin(admin.ModelAdmin):
-    list_display = ("id", "order", "listing", "farmer", "quantity", "unit_price")
+    list_display = ("order_item_id", "order", "listing", "farmer", "quantity", "unit_price")
     search_fields = ("order__order_reference", "listing__product_name")
     readonly_fields = [field.name for field in OrderItem._meta.fields]
 
