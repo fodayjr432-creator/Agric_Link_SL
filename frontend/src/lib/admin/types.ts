@@ -59,7 +59,7 @@ export type AdminOrder = {
   subtotal: string;
   total_value: string;
   items: OrderItem[];
-  created_at: string;
+  placed_at: string;
   updated_at: string;
 };
 

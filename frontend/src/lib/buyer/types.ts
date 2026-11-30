@@ -19,7 +19,7 @@ export type BuyerOrder = {
   subtotal: string;
   total_value: string;
   items: BuyerOrderItem[];
-  created_at: string;
+  placed_at: string;
   updated_at: string;
 };
 
@@ -35,7 +35,7 @@ export type BuyerPayment = {
   released: boolean;
   confirmed_at: string | null;
   released_at: string | null;
-  created_at: string;
+  initiated_at: string;
   updated_at: string;
 };
 
@@ -50,7 +50,6 @@ export type BuyerDelivery = {
   status: string;
   estimated_cost: string;
   confirmed_at: string | null;
-  buyer_confirmed_at: string | null;
   created_at: string;
   updated_at: string;
 };

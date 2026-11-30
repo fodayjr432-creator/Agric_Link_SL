@@ -10,7 +10,7 @@ const order: AdminOrder = {
   id: "order-1", order_reference: "ORD-0001", buyer_id: "buyer-1", buyer_username: "amina",
   status: "Paid", subtotal: "1000.00", total_value: "1200.00",
   items: [{ id: "item-1", listing_id: "listing-1", listing_name: "Rice", farmer_id: "farmer-1", quantity: "2", unit_price: "500.00", subtotal: "1000.00" }],
-  created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:00:00Z",
+  placed_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:00:00Z",
 };
 
 describe("OrderDetailView", () => {

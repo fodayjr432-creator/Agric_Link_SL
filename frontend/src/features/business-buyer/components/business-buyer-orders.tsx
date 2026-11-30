@@ -35,7 +35,7 @@ export function BusinessBuyerOrders() {
       { key: "items", header: "Items", render: (order) => order.items.length },
       { key: "status", header: "Status", render: (order) => <StatusBadge status={order.status}/> },
       { key: "total", header: "Total", render: (order) => formatSle(order.total_value) },
-      { key: "date", header: "Placed", render: (order) => <span className="text-sm text-muted-foreground">{formatDateTime(order.created_at)}</span> },
+      { key: "date", header: "Placed", render: (order) => <span className="text-sm text-muted-foreground">{formatDateTime(order.placed_at)}</span> },
       { key: "action", header: "", render: (order) => <Button asChild size="sm" variant="outline"><Link href={`${basePath}/orders/${order.id}`}>View order</Link></Button> },
     ]}/> : <EmptyState title={orders.length ? "No matching orders" : "No business orders yet"} description={orders.length ? "Try another reference or status." : "Orders you place through the marketplace will appear here."} action={!orders.length ? <Button asChild className="mt-4"><Link href="/marketplace">Browse produce</Link></Button> : undefined}/>}
     <Button variant="outline" size="sm" className="mt-5" disabled={loading} onClick={() => { setLoading(true); void load(); }}>{loading ? <Loader2 className="size-4 animate-spin"/> : <RefreshCw className="size-4"/>}Refresh</Button>

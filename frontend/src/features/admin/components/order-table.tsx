@@ -16,7 +16,7 @@ export function OrderTable({ orders }: { orders: AdminOrder[] }) {
       { key: "buyer", header: "Buyer", render: (order) => order.buyer_username },
       { key: "status", header: "Status", render: (order) => <StatusBadge status={order.status} /> },
       { key: "total", header: "Total", render: (order) => formatSle(order.total_value) },
-      { key: "created", header: "Created", render: (order) => <span className="text-muted-foreground">{formatDateTime(order.created_at)}</span> },
+      { key: "created", header: "Created", render: (order) => <span className="text-muted-foreground">{formatDateTime(order.placed_at)}</span> },
       { key: "action", header: "", render: (order) => <Button asChild variant="ghost" size="sm"><Link href={`/dashboard/administrator/orders/${order.id}`}>View</Link></Button> },
     ]}
   />;

@@ -9,7 +9,6 @@ export type TransporterDelivery = {
   status: "Pending Assignment" | "Assigned" | "Pickup Scheduled" | "Collected" | "In Transit" | "Delivered" | "Failed" | "Cancelled";
   estimated_cost: string | number;
   confirmed_at: string | null;
-  buyer_confirmed_at: string | null;
   created_at: string;
   updated_at: string;
 };

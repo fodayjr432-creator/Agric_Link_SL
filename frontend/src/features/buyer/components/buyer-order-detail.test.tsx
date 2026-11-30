@@ -23,13 +23,13 @@ const baseOrder: BuyerOrder = {
   id: "order-1", order_reference: "ORD-0001", buyer_id: "b-1", buyer_username: "amina",
   status: "Accepted", subtotal: "1000.00", total_value: "1000.00",
   items: [{ id: "item-1", listing_id: "l-1", listing_name: "Rice", farmer_id: "f-1", quantity: "2", unit_price: "500.00", subtotal: "1000.00" }],
-  created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:00:00Z",
+  placed_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:00:00Z",
 };
 
 const pendingPayment: BuyerPayment = {
   id: "pay-1", payment_reference: "PAY-0001", order_id: "order-1", order_reference: "ORD-0001",
   amount: "1000.00", method: "Simulation only", status: "Pending", held: false, released: false,
-  confirmed_at: null, released_at: null, created_at: "2026-11-28T11:00:00Z", updated_at: "2026-11-28T11:00:00Z",
+  confirmed_at: null, released_at: null, initiated_at: "2026-11-28T11:00:00Z", updated_at: "2026-11-28T11:00:00Z",
 };
 
 function mockLoaded(order: Partial<BuyerOrder> = {}, payments: BuyerPayment[] = [], deliveries: BuyerDelivery[] = []) {
@@ -66,7 +66,7 @@ describe("BuyerOrderDetail", () => {
     const delivery: BuyerDelivery = {
       id: "dlv-1", delivery_reference: "DLV-0001", order_id: "order-1", order_reference: "ORD-0001",
       transporter_id: "t-1", pickup_location: "Bo", destination: "Freetown", status: "Delivered",
-      estimated_cost: "150.00", confirmed_at: "2026-11-28T13:00:00Z", buyer_confirmed_at: null,
+      estimated_cost: "150.00", confirmed_at: "2026-11-28T13:00:00Z",
       created_at: "2026-11-28T11:00:00Z", updated_at: "2026-11-28T13:00:00Z",
     };
     mockLoaded({ status: "Delivered", total_value: "1000.00" }, [paidPayment], [delivery]);
@@ -175,11 +175,11 @@ describe("BuyerOrderDetail", () => {
     const delivered: BuyerDelivery = {
       id: "dlv-1", delivery_reference: "DLV-0001", order_id: "order-1", order_reference: "ORD-0001",
       transporter_id: "t-1", pickup_location: "Bo", destination: "Freetown", status: "Delivered",
-      estimated_cost: "150.00", confirmed_at: "2026-11-28T13:00:00Z", buyer_confirmed_at: null,
+      estimated_cost: "150.00", confirmed_at: "2026-11-28T13:00:00Z",
       created_at: "2026-11-28T11:00:00Z", updated_at: "2026-11-28T13:00:00Z",
     };
     mockLoaded({ status: "Delivered" }, [{ ...pendingPayment, status: "Successful" }], [delivered]);
-    vi.mocked(buyerApi.confirmDelivery).mockResolvedValue({ ...delivered, buyer_confirmed_at: "2026-11-28T14:00:00Z" });
+    vi.mocked(buyerApi.confirmDelivery).mockResolvedValue({ ...delivered });
     render(<BuyerOrderDetail />);
     fireEvent.click(await screen.findByRole("button", { name: /confirm receipt/i }));
     await waitFor(() => expect(buyerApi.confirmDelivery).toHaveBeenCalledWith("dlv-1"));
@@ -189,7 +189,7 @@ describe("BuyerOrderDetail", () => {
     const delivered: BuyerDelivery = {
       id: "dlv-1", delivery_reference: "DLV-0001", order_id: "order-1", order_reference: "ORD-0001",
       transporter_id: "t-1", pickup_location: "Bo", destination: "Freetown", status: "Delivered",
-      estimated_cost: "150.00", confirmed_at: "2026-11-28T13:00:00Z", buyer_confirmed_at: null,
+      estimated_cost: "150.00", confirmed_at: "2026-11-28T13:00:00Z",
       created_at: "2026-11-28T11:00:00Z", updated_at: "2026-11-28T13:00:00Z",
     };
     mockLoaded({ status: "Delivered" }, [{ ...pendingPayment, status: "Successful" }], [delivered]);

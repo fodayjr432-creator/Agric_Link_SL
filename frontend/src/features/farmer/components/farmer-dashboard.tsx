@@ -44,10 +44,10 @@ export function FarmerDashboard() {
   const pendingOrders = orders.filter((order) => order.status === "Pending").length;
 
   const recent: RecentRecord[] = [
-    ...orders.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3).map((order) => ({
+    ...orders.slice().sort((a, b) => b.placed_at.localeCompare(a.placed_at)).slice(0, 3).map((order) => ({
       title: `Order ${order.order_reference}`,
       subtitle: `from ${order.buyer_username}`,
-      when: order.created_at,
+      when: order.placed_at,
       icon: ShoppingCart,
     })),
     ...listings.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3).map((listing) => ({

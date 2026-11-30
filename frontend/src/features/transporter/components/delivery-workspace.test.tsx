@@ -11,7 +11,7 @@ function delivery(status: TransporterDelivery["status"]): TransporterDelivery {
   return {
     id: "dlv-1", delivery_reference: "DLV-0001", order_id: "order-1", order_reference: "ORD-0001",
     transporter_id: "t-1", pickup_location: "Bo", destination: "Freetown", status,
-    estimated_cost: "150.00", confirmed_at: null, buyer_confirmed_at: null,
+    estimated_cost: "150.00", confirmed_at: null,
     created_at: "2026-11-28T11:00:00Z", updated_at: "2026-11-28T13:00:00Z",
   };
 }
@@ -67,13 +67,6 @@ describe("DeliveryWorkspace transitions", () => {
     vi.mocked(transporterApi.delivery).mockResolvedValue(delivery("Delivered"));
     render(<DeliveryWorkspace deliveryId="dlv-1" transporterId="t-1" />);
     expect(await screen.findByText("Delivered")).toBeInTheDocument();
-  });
-
-  it("shows the buyer receipt confirmation once the buyer has confirmed", async () => {
-    vi.mocked(transporterApi.delivery).mockResolvedValue({ ...delivery("Delivered"), buyer_confirmed_at: "2026-11-28T14:00:00Z" });
-    render(<DeliveryWorkspace deliveryId="dlv-1" transporterId="t-1" />);
-    expect(await screen.findByText(/Buyer receipt/i)).toBeInTheDocument();
-    expect(screen.getByText(/Confirmed/i)).toBeInTheDocument();
   });
 
   it("does not show a buyer receipt field before the buyer confirms", async () => {

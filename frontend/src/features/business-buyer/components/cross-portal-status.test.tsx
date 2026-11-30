@@ -14,7 +14,7 @@ const statuses = ["Pending", "Accepted", "Payment Pending", "Paid", "Processing"
 const adminOrders: AdminOrder[] = statuses.map((status, index) => ({
   id: `order-${index}`, order_reference: `ORD-000${index}`, buyer_id: "b-1", buyer_username: "amina",
   status, subtotal: "100.00", total_value: "100.00", items: [],
-  created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:00:00Z",
+  placed_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:00:00Z",
 }));
 
 const buyerOrders: BuyerOrder[] = adminOrders.map((order) => ({ ...order }));

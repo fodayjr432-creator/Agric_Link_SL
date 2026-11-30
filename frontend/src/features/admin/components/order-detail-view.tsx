@@ -72,6 +72,6 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         />
       </CardContent>
     </Card>
-    <p className="mt-6 text-sm text-muted-foreground">Created {formatDateTime(order.created_at)} · Updated {formatDateTime(order.updated_at)}</p>
+    <p className="mt-6 text-sm text-muted-foreground">Created {formatDateTime(order.placed_at)} · Updated {formatDateTime(order.updated_at)}</p>
   </>;
 }

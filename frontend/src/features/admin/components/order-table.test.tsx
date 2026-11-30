@@ -6,7 +6,7 @@ import type { AdminOrder } from "@/lib/admin/types";
 const order: AdminOrder = {
   id: "order-1", order_reference: "ORD-0001", buyer_id: "buyer-1", buyer_username: "amina",
   status: "Pending", subtotal: "1000.00", total_value: "1200.00", items: [],
-  created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:00:00Z",
+  placed_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:00:00Z",
 };
 
 describe("OrderTable", () => {

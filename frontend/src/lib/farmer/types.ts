@@ -34,7 +34,7 @@ export type FarmerOrder = {
   subtotal: string;
   total_value: string;
   items: FarmerOrderItem[];
-  created_at: string;
+  placed_at: string;
   updated_at: string;
 };
 

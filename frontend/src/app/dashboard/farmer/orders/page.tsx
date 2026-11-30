@@ -47,7 +47,7 @@ export default function FarmerOrdersPage() {
         { key: "buyer", header: "Buyer", render: (order) => order.buyer_username },
         { key: "status", header: "Status", render: (order) => <StatusBadge status={order.status} /> },
         { key: "total", header: "Total", render: (order) => formatSle(order.total_value) },
-        { key: "created", header: "Created", render: (order) => <span className="text-muted-foreground text-sm">{formatDateTime(order.created_at)}</span> },
+        { key: "created", header: "Created", render: (order) => <span className="text-muted-foreground text-sm">{formatDateTime(order.placed_at)}</span> },
         { key: "action", header: "", render: (order) => <Button asChild variant="outline" size="sm"><Link href={`/dashboard/farmer/orders/${order.id}`}>View</Link></Button> },
       ]}
     />

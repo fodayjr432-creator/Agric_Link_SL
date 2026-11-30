@@ -20,7 +20,7 @@ const baseOrder: FarmerOrder = {
     { id: "item-1", listing_id: "l-1", listing_name: "Rice", farmer_id: "f-1", quantity: "2", unit_price: "500.00", subtotal: "1000.00" },
     { id: "item-2", listing_id: "l-2", listing_name: "Beans", farmer_id: "f-2", quantity: "1", unit_price: "100.00", subtotal: "100.00" },
   ],
-  created_at: "2026-11-28T10:00:00Z",
+  placed_at: "2026-11-28T10:00:00Z",
   updated_at: "2026-11-28T10:00:00Z",
 };
 

@@ -54,7 +54,7 @@ export function OrderDetailView({ orderId, currentUserId }: OrderDetailViewProps
       <Card><CardHeader><CardTitle>Status</CardTitle></CardHeader><CardContent><StatusBadge status={order.status} /></CardContent></Card>
       <Card><CardHeader><CardTitle>Buyer</CardTitle></CardHeader><CardContent><p className="font-medium">{order.buyer_username}</p><p className="mt-1 font-mono text-xs text-muted-foreground">{order.buyer_id}</p></CardContent></Card>
       <Card><CardHeader><CardTitle>Order total</CardTitle></CardHeader><CardContent><p className="font-semibold">{formatSle(order.total_value)}</p></CardContent></Card>
-      <Card><CardHeader><CardTitle>Placed</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">{formatDateTime(order.created_at)}</p></CardContent></Card>
+      <Card><CardHeader><CardTitle>Placed</CardTitle></CardHeader><CardContent><p className="text-sm text-muted-foreground">{formatDateTime(order.placed_at)}</p></CardContent></Card>
     </div>
     <Card className="mt-6">
       <CardHeader><CardTitle>Order items</CardTitle></CardHeader>
@@ -100,7 +100,7 @@ export function OrderDetailView({ orderId, currentUserId }: OrderDetailViewProps
         <p className="rounded-lg bg-secondary p-3 text-xs leading-5 text-secondary-foreground">A 5% commission, paid by the farmer, applies to successful transactions. The commission amount and your net proceeds are not shown because the backend does not yet calculate or return them. Delivery charges are paid by the buyer and are not part of this summary.</p>
       </CardContent>
     </Card>
-    <p className="mt-6 text-sm text-muted-foreground">Created {formatDateTime(order.created_at)} &middot; Updated {formatDateTime(order.updated_at)}</p>
+    <p className="mt-6 text-sm text-muted-foreground">Created {formatDateTime(order.placed_at)} &middot; Updated {formatDateTime(order.updated_at)}</p>
     <Button variant="outline" size="sm" onClick={() => { setLoading(true); setError(null); void load(); }} disabled={loading} className="mt-6">
       {loading ? <Loader2 aria-hidden="true" className="size-3 animate-spin mr-2" /> : <RefreshCw aria-hidden="true" className="size-3" />}Refresh
     </Button>

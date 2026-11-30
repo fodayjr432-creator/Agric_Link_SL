@@ -19,9 +19,9 @@ const listings = [
 
 const orders = [
   { id: "o-1", order_reference: "ORD-001", buyer_id: "b-1", buyer_username: "buyer1", status: "Pending",
-    subtotal: "100.00", total_value: "100.00", items: [], created_at: "2026-11-28T11:00:00Z", updated_at: "2026-11-28T11:00:00Z" },
+    subtotal: "100.00", total_value: "100.00", items: [], placed_at: "2026-11-28T11:00:00Z", updated_at: "2026-11-28T11:00:00Z" },
   { id: "o-2", order_reference: "ORD-002", buyer_id: "b-2", buyer_username: "buyer2", status: "Completed",
-    subtotal: "200.00", total_value: "200.00", items: [], created_at: "2026-11-27T11:00:00Z", updated_at: "2026-11-27T11:00:00Z" },
+    subtotal: "200.00", total_value: "200.00", items: [], placed_at: "2026-11-27T11:00:00Z", updated_at: "2026-11-27T11:00:00Z" },
 ];
 
 describe("FarmerDashboard", () => {
